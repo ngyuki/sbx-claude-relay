@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: sbx-claude-relay
+agent: claude
+workspace: ${{ env.projectDir }}/workspace
+env:
+  LANG: C.UTF-8
