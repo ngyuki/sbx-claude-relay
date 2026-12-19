@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sbx-claude-relay": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/src/server.ts"],
+      "env": {
+        "SBX_RELAY_MODEL": "claude-sonnet-5-5"
+      }
+    }
+  }
+}

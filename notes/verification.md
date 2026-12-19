@@ -312,3 +312,36 @@ MCP サーバーとして実装する前に、公式ドキュメント（code.cl
 - 進捗通知で上限が延びるかどうかは、明記されていません
 - Esc やタイムアウトで呼び出しが終わったときにサーバーへキャンセルが通知されるかどうかは、通常のツール呼び出しについては明記されていません（MCP タスクについてだけ記載があります）
 - 組み込みのサブエージェントはメインの会話で使える MCP ツールを引き継ぎます（`tools` や `disallowedTools` で絞れます）
+
+## 10. 本実装の動作確認（実測）
+
+スクリプトは `tests/smoke.ts` です。[design.md](design.md) の設計で実装した MCP サーバー（`src/`）に MCP クライアントとして接続し、各ツールを呼び出しました。以下はすべて成功しました。
+
+- `send` の待ち時間内にターンが終わる場合は、結果が返ります
+- 終わらない場合は `running` が返り、`wait` で結果を取りに行けます
+- 同じ `client_message_id` で送り直すと、同じターンが返ります（二重には届きません）
+- `interrupt` で `sleep 90` を中断できました（約 10 秒で `error_during_execution`）
+- `SBX_RELAY_DENY_TOOLS=Write` で Write を拒否できました
+    - `disallowedTools` にも渡すと、`system/init` のツールの一覧から Write が消え、claude は `--disallowedTools=Write` で起動しました。サブエージェントは「Write ツールは使えるツールに含まれていない」と答え、Write を使いませんでした
+- ホスト側のファイルは `$XDG_RUNTIME_DIR/sbx-claude-relay/<サンドボックス名>/` に作られました
+- `stop` の後に `resume_last` で再開しても、文脈が残っていました。再開後の session_id は元と同じでした
+- MCP サーバーを SIGKILL すると、サンドボックスに claude が残ります。次の `start` はそれを止めてから起動しました
+- watch ペインが開き、`stop` の後に自動で閉じました
+    - `SBX_RELAY_WATCH_SPLIT_ARGS="-v -l 10"` で、ペインは Claude Code のペインの下に開きました。高さは 10 行ではなく均等な大きさになりました。tmux の `after-split-window` フック（`select-layout -E`）が分割後に大きさをそろえ直すためで、`tmux split-window -l 10` を直接実行しても同じでした
+
+## 11. サンドボックス名の導出（実測）
+
+スクリプトは `experiments/derive-name.sh` です。`sbxenv.yaml` に `name` が無いときに `sbx env create` が付ける名前を、`sbx env plan` で確かめました（サンドボックスは作っていません）。MCP サーバーがサンドボックス名を自動で決めるときは、この規則に合わせています。
+
+| ディレクトリ名 | サンドボックス名    |
+|----------------|---------------------|
+| `My_Repo.v2`   | `claude-my-repo.v2` |
+| `A B@c+d`      | `claude-a-b-c-d`    |
+| `..x--y__`     | `claude-x--y`       |
+| `-lead.`       | `claude-lead`       |
+| `ほげ`         | （エラー）          |
+
+- 名前は `<agent>-<ディレクトリ名>` です
+- ディレクトリ名は小文字にし、英数字と `.` `-` 以外の文字は 1 文字ずつ `-` に置き換えます。連続した `-` はまとめません
+- 先頭と末尾の `.` と `-` は取り除きます。何も残らなければエラーになります
+- `sbxenv.yaml` を使わない `sbx create claude .` の既定の名前は、ヘルプに記載が無く、確かめていません
