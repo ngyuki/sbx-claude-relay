@@ -115,6 +115,16 @@ Settings can be changed with environment variables. When a variable is unset or 
 | `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | Upper limit in seconds that `send` and `wait` wait                                       |
 | `SBX_RELAY_WATCH_SPLIT_ARGS` | `-v -l 30%`         | Options for the `tmux split-window` that opens the watch pane (for example `-h -l 40%`)  |
 
+## Skill
+
+A skill (`skills/sbx-claude-relay/SKILL.md`) is provided so that the main agent uses the tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
+
+From the cloned directory, create a symbolic link in `.claude/skills/` of the repository where you want to use it, or in `~/.claude/skills/`.
+
+```sh
+ln -s /path/to/sbx-claude-relay/skills/sbx-claude-relay ~/.claude/skills/sbx-claude-relay
+```
+
 ## Tools
 
 | Tool        | Description                                                                                |
@@ -174,6 +184,8 @@ The alternatives that were considered and rejected (a separate daemon, Bash back
 ## Development
 
 This repository also has an `sbxenv.yaml` (sandbox name `sbx-claude-relay`, mounting only `workspace/`) and a `.mcp.json`. Run `npm install` and `sbx env create` at the repository root, and Claude Code can use it in this directory.
+
+To try out the skill while editing it, `npm run skill:link` creates a symbolic link from `~/.claude/skills/sbx-claude-relay` to `skills/sbx-claude-relay` in this repository. If something other than a symbolic link is already there, it stops without doing anything.
 
 ### Tests
 

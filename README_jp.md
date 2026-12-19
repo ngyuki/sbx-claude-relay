@@ -115,6 +115,16 @@ workspace: ${{ env.projectDir }}
 | `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | `send` と `wait` で待つ時間の上限（秒）                                        |
 | `SBX_RELAY_WATCH_SPLIT_ARGS` | `-v -l 30%`         | watch のペインを開く `tmux split-window` のオプション（例：`-h -l 40%`）       |
 
+## スキル
+
+メインエージェントがツールを正しく使えるように、スキル（`skills/sbx-claude-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
+
+clone したディレクトリから、使いたいリポジトリの `.claude/skills/` か、`~/.claude/skills/` にシンボリックリンクを張ります。
+
+```sh
+ln -s /path/to/sbx-claude-relay/skills/sbx-claude-relay ~/.claude/skills/sbx-claude-relay
+```
+
 ## ツール
 
 | ツール      | 説明                                                                                      |
@@ -174,6 +184,8 @@ Claude Code には、セッション同士やエージェント同士を連携�
 ## 開発
 
 このリポジトリにも `sbxenv.yaml`（サンドボックス名 `sbx-claude-relay`、`workspace/` だけをマウント）と `.mcp.json` があります。リポジトリのルートで `npm install` と `sbx env create` を実行すれば、このディレクトリで Claude Code から使えます。
+
+スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills/sbx-claude-relay` からこのリポジトリの `skills/sbx-claude-relay` にシンボリックリンクを張ります。シンボリックリンク以外のものが既にあるときは、何もせずに止まります。
 
 ### テスト
 

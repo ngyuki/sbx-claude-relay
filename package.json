@@ -4,7 +4,8 @@
   "type": "module",
   "description": "MCP server that drives Claude Code inside a Docker Sandbox (sbx) as a persistent multi-turn agent",
   "scripts": {
-    "start": "node src/server.ts"
+    "start": "node src/server.ts",
+    "skill:link": "d=\"$HOME/.claude/skills/sbx-claude-relay\"; if [ -e \"$d\" ] && [ ! -L \"$d\" ]; then echo \"$d exists and is not a symlink; remove it first\" >&2; exit 1; fi; mkdir -p \"$HOME/.claude/skills\" && ln -sfn \"$PWD/skills/sbx-claude-relay\" \"$d\" && ls -l \"$d\""
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.353",

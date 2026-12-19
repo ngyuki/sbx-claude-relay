@@ -32,6 +32,7 @@ sbx（Docker Sandboxes）内の Claude Code を、ホスト側の Claude Code �
 - 実装が `notes/` の記述とずれたら、`notes/design.md`（必要なら `notes/requirements.md`）も更新する
 - 新しく実測したことは `notes/verification.md` に章として追記し、使ったスクリプトは `experiments/` に置いて `experiments/README.md` の表に加える
 - 利用者から見える動作（ツール、環境変数、制約、セキュリティ）が変わったら `README.md` と `README_jp.md` も更新する
+- MCP ツールの使い方（引数、待ち方、エラー）が変わったら、メインエージェント向けのスキル `skills/sbx-claude-relay/SKILL.md` も更新する
 
 ## 書き方
 
