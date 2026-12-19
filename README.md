@@ -129,15 +129,15 @@ gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
 
 ## MCP tools
 
-| MCP tool    | Description                                                                                |
-|-------------|--------------------------------------------------------------------------------------------|
-| `start`     | Starts the sub agent. `resume_session_id` or `resume_last` resumes a previous conversation |
-| `send`      | Sends a message and waits up to `wait_seconds` seconds for the result                      |
-| `wait`      | Waits up to `wait_seconds` seconds for the turn to finish and returns the result           |
-| `interrupt` | Interrupts the running turn. `clear_queue` also cancels the queue                          |
-| `status`    | Returns the state of the sub agents                                                        |
-| `stop`      | Stops the sub agent                                                                        |
-| `watch`     | Opens a tmux pane that shows what the sub agent is doing                                   |
+| MCP tool    | Description                                                                                                                      |
+|-------------|----------------------------------------------------------------------------------------------------------------------------------|
+| `start`     | Starts the sub agent. `cwd` sets the working directory, and `resume_session_id` or `resume_last` resumes a previous conversation |
+| `send`      | Sends a message and waits up to `wait_seconds` seconds for the result                                                            |
+| `wait`      | Waits up to `wait_seconds` seconds for the turn to finish and returns the result                                                 |
+| `interrupt` | Interrupts the running turn. `clear_queue` also cancels the queue                                                                |
+| `status`    | Returns the state of the sub agents                                                                                              |
+| `stop`      | Stops the sub agent                                                                                                              |
+| `watch`     | Opens a tmux pane that shows what the sub agent is doing                                                                         |
 
 - If the turn does not finish within the wait time, `send` returns `status: "running"` and a `turn_id`. Fetch the result with `wait` after that
     - With `wait_seconds: 0`, it returns right after sending

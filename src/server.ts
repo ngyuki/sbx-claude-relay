@@ -123,27 +123,35 @@ server.registerTool(
             `Start a persistent Claude Code sub agent inside the Docker Sandbox "${SANDBOX || "(unresolved)"}". ` +
             "The sub agent keeps its conversation context across send calls until stop is called. " +
             "It works only on the sandbox workspace and cannot run commands on the host. " +
+            "The workspace is mounted at the same path as on the host, so pass your current working directory as cwd (e.g. a git worktree under the workspace). " +
             "To continue a previous conversation (e.g. after this MCP server restarted), pass resume_session_id or resume_last.",
         inputSchema: {
             name: nameSchema,
             model: z.string().optional().describe(`Model for the sub agent (default: ${DEFAULT_MODEL})`),
             resume_session_id: z.string().optional().describe("Session id to resume"),
             resume_last: z.boolean().optional().describe("Resume the last session that used this name"),
+            cwd: z
+                .string()
+                .regex(/^\/[^\0\r\n]*$/, "cwd must be an absolute path")
+                .optional()
+                .describe("Working directory inside the sandbox (absolute path). Host directories outside the workspace are not mounted. Default: the workspace root, or with resume_last the previous cwd"),
             watch: z.boolean().optional().describe("Open a tmux pane that shows the sub agent's activity (default: true when inside tmux)"),
         },
     },
-    async ({ name, model, resume_session_id, resume_last, watch }) => {
+    async ({ name, model, resume_session_id, resume_last, cwd, watch }) => {
         try {
             const existing = sessions.get(name);
             if (existing?.alive) return error(`session "${name}" is already running (session_id ${existing.sessionId ?? "not assigned yet"}). Call stop first to restart it.`);
             let resume = resume_session_id;
             if (!resume && resume_last) {
-                resume = RelaySession.lastSessionId(sandbox(), name);
+                const last = RelaySession.lastState(sandbox(), name);
+                resume = last.sessionId;
                 if (!resume) return error(`no previous session is recorded for "${name}"`);
+                cwd ??= last.cwd;
             }
-            const s = await RelaySession.start({ name, sandbox: sandbox(), model: model ?? DEFAULT_MODEL, resume, denyTools: DENY_TOOLS });
+            const s = await RelaySession.start({ name, sandbox: sandbox(), model: model ?? DEFAULT_MODEL, resume, cwd, denyTools: DENY_TOOLS });
             sessions.set(name, s);
-            log(`started ${name} (resume=${resume ?? "-"})`);
+            log(`started ${name} (resume=${resume ?? "-"}, cwd=${cwd ?? "-"})`);
             let watchPane: string | null = null;
             let watchError: string | undefined;
             if (watch ?? Boolean(process.env.TMUX)) {

@@ -18,6 +18,7 @@
 | `bench.ts`         | 都度起動（`--resume`）と常駐のオーバーヘッドの比較                              | 6 章    |
 | `sdk/spawn-sbx.ts` | Agent SDK の `spawnClaudeCodeProcess` で、割り込みと `canUseTool` が動くか      | 7 章    |
 | `derive-name.sh`   | `sbxenv.yaml` に `name` が無いときのサンドボックス名の導出の規則                | 11 章   |
+| `workdir.sh`       | `sbx exec -w` の作業ディレクトリと、別のディレクトリでの `--resume`             | 12 章   |
 
 補足：
 

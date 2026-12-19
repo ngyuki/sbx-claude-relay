@@ -19,13 +19,20 @@ description: sbx（Docker Sandboxes）の中の Claude Code を、会話の文�
 
 ## 基本の流れ
 
-1. `start` で起動する。前の会話を続けるなら `resume_last: true`
+1. `start` で起動する。`cwd` には自分の今の作業ディレクトリの絶対パスを渡す。前の会話を続けるなら `resume_last: true`
 2. `send` でメッセージを送る。送り直しに備えて、メッセージごとに一意な `client_message_id` を付ける
 3. 結果を受け取る
     - `status` が `done` なら、結果が返っている
     - `running` なら、返ってきた `turn_id` を `wait` に渡して取りに行く。`running` が続く間は `wait` を繰り返す
 4. 必要なら、続けて `send` する（文脈は保たれている）
 5. 終わったら `stop` する
+
+## 作業ディレクトリ
+
+- ワークスペースは、サンドボックスの中でもホストと同じパスにマウントされる。ホストのパスをそのまま `cwd` に渡せばよい
+- git worktree で作業しているときは、worktree のパスを渡す。worktree を作ったあとで作業ディレクトリを移していなくても、作業させたい worktree のパスを渡す
+- `cwd` を省くと、ワークスペースの直下で起動する。`resume_last` で省いたときは、前回と同じ `cwd` で起動する
+- ワークスペースの外にあるホストのディレクトリは、サンドボックスにマウントされていないので使えない。`cannot use cwd` のエラーになったら、パスがワークスペースの中にあるかを確かめる
 
 ## 待ち方
 
@@ -53,6 +60,7 @@ description: sbx（Docker Sandboxes）の中の Claude Code を、会話の文�
 | `is not started`                    | `start` する。メッセージに出ている session_id を `resume_session_id` に渡すと、続きから再開できる                                                                              |
 | `is already running`                | そのまま `send` する。起動し直すなら、先に `stop` する                                                                                                                         |
 | `is in use by another relay server` | 別の Claude Code のセッションが同じ名前で使っている。別の `name` で `start` する                                                                                               |
+| `cannot use cwd`                    | `cwd` のディレクトリがサンドボックスの中に無い。ワークスペースの中のパスを渡しているか確かめる。ワークスペースの外なら、`cwd` を省くか、ユーザーに伝える                       |
 | `failed to start claude in sandbox` | サンドボックスがない、名前が違う、中の claude にログインしていない、などで起動できなかった。`status` の `sandbox` と `sandbox_source` を添えて、エラーの内容をユーザーに伝える |
 | `set SBX_RELAY_SANDBOX`             | サンドボックス名を自動で決められなかった。`.mcp.json` の `SBX_RELAY_SANDBOX` で指定してもらうよう、ユーザーに伝える                                                            |
 | `subtype` が `session_ended`        | サブエージェントが終了した。`start` の `resume_last: true` で再開する                                                                                                          |

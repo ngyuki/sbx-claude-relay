@@ -3,7 +3,7 @@
 // 実際に sbx 内の Claude Code を動かすので、API の利用料がかかる
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -47,8 +47,15 @@ check("tools listed", ["start", "send", "wait", "interrupt", "status", "stop", "
 // 1. 起動と文脈の保持
 // SMOKE_WATCH=1 なら tmux の watch ペインも開く（tmux の中で実行すること）
 const withWatch = process.env.SMOKE_WATCH === "1";
-let r = await call(client, "start", { name: "smoke", watch: withWatch });
-check("start", !r.__error && r.alive === true, r.__error ?? "");
+// 作業ディレクトリはワークスペース（このリポジトリの workspace/）の下のサブディレクトリにする
+// ワークスペースはサンドボックス内でも同じパスにマウントされる
+const workspaceDir = fileURLToPath(new URL("../workspace", import.meta.url));
+const cwd = `${workspaceDir}/smoke-cwd`;
+mkdirSync(cwd, { recursive: true });
+let r = await call(client, "start", { name: "smoke", watch: false, cwd: `${workspaceDir}/no-such-dir` });
+check("start with missing cwd is an error", typeof r.__error === "string" && r.__error.includes("cannot use cwd"), r.__error);
+r = await call(client, "start", { name: "smoke", watch: withWatch, cwd });
+check("start", !r.__error && r.alive === true && r.cwd === cwd, r.__error ?? r.cwd);
 // ホスト側の作業ファイルは、サンドボックス名ごとのディレクトリに置かれる
 const eventsFile: string = r.events_file ?? "";
 check("state is kept per sandbox", eventsFile.endsWith(`/${sandbox}/smoke.events.jsonl`), eventsFile);
@@ -61,6 +68,8 @@ if (withWatch) {
 r = await call(client, "send", { name: "smoke", message: "合言葉は「ぶどう」です。覚えたら OK とだけ返してください。", wait_seconds: 120 });
 check("send (finish within wait)", r.status === "done" && r.subtype === "success", r.untrusted_sub_agent_output);
 const sessionId = r.session_id;
+r = await call(client, "send", { name: "smoke", message: "Bash で pwd を実行し、その出力だけを答えてください。", wait_seconds: 120 });
+check("sub agent runs in cwd", String(r.untrusted_sub_agent_output).includes(cwd), r.untrusted_sub_agent_output);
 
 // 2. 待ち時間内に終わらないターンを wait で取りに行く
 r = await call(client, "send", { name: "smoke", message: "Bash で `sleep 20` を実行してから、合言葉だけを答えてください。", wait_seconds: 3 });
@@ -104,7 +113,8 @@ check("stop", r.stopped === true, JSON.stringify(r));
 r = await call(client, "send", { name: "smoke", message: "hello", wait_seconds: 0 });
 check("send after stop is an error with resume hint", typeof r.__error === "string" && r.__error.includes(sessionId), r.__error);
 r = await call(client, "start", { name: "smoke", resume_last: true, watch: false });
-check("start resume_last", !r.__error && r.resumed === true, r.__error ?? "");
+// cwd を省略しても、resume_last では前回の作業ディレクトリで起動する
+check("start resume_last", !r.__error && r.resumed === true && r.cwd === cwd, r.__error ?? r.cwd);
 r = await call(client, "send", { name: "smoke", message: "合言葉は何でしたか？合言葉だけを答えてください。", wait_seconds: 120 });
 check("context kept after resume", String(r.untrusted_sub_agent_output).includes("ぶどう") && r.session_id === sessionId, `${r.untrusted_sub_agent_output} session=${r.session_id}`);
 

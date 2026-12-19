@@ -13,7 +13,14 @@ export interface SessionOptions {
     sandbox: string;
     model: string;
     resume?: string;
+    // サンドボックス内の作業ディレクトリ（絶対パス）。省略すると sbx exec の既定（ワークスペース）
+    cwd?: string;
     denyTools: string[];
+}
+
+export interface SavedState {
+    sessionId?: string;
+    cwd?: string;
 }
 
 export interface TurnResult {
@@ -95,7 +102,7 @@ export class RelaySession {
         }
         writeFileSync(paths.owner, `${process.pid}\n`, { mode: 0o600 });
         try {
-            const cleanup = await RelaySession.killLeftover(opts.sandbox, opts.name);
+            const cleanup = await RelaySession.killLeftover(opts.sandbox, opts.name, opts.cwd);
             const s = new RelaySession(opts);
             s.leftoverCleanup = cleanup || undefined;
             await s.launch();
@@ -107,7 +114,9 @@ export class RelaySession {
     }
 
     // 前回の MCP サーバーが残した sbx 内の claude を止める（PID ファイルの記録が claude のときだけ）
-    private static async killLeftover(sandbox: string, name: string): Promise<string> {
+    // cwd を指定したときは同じ作業ディレクトリで実行し、ディレクトリが使えるかも確かめる
+    // （claude の起動時に chdir で失敗すると、SDK からは終了コードしか分からないため）
+    private static async killLeftover(sandbox: string, name: string, cwd: string | undefined): Promise<string> {
         const script = [
             `f=${SANDBOX_PID_DIR}/"$0".pid`,
             `[ -f "$f" ] || exit 0`,
@@ -115,7 +124,13 @@ export class RelaySession {
             `if tr '\\0' ' ' < /proc/"$p"/cmdline 2>/dev/null | grep -q claude; then kill "$p"; echo "killed leftover claude pid $p"; fi`,
             `rm -f "$f"`,
         ].join("; ");
-        return (await execSbx(["exec", "--no-progress", sandbox, "sh", "-c", script, name])).trim();
+        const workdir = cwd ? ["-w", cwd] : [];
+        try {
+            return (await execSbx(["exec", "--no-progress", ...workdir, sandbox, "sh", "-c", script, name])).trim();
+        } catch (e: any) {
+            if (cwd) throw new Error(`cannot use cwd "${cwd}" in sandbox "${sandbox}" (it must exist in the sandbox; only the workspace is mounted from the host): ${e?.message ?? e}`);
+            throw e;
+        }
     }
 
     private static releaseOwner(paths: SessionPaths): void {
@@ -188,7 +203,8 @@ export class RelaySession {
                 // ホストの実行ファイルパスや環境変数は使わず、サンドボックス内の claude を起動する
                 spawnClaudeCodeProcess: (spawnOpts) => {
                     const script = `mkdir -p ${SANDBOX_PID_DIR} && echo $$ > ${SANDBOX_PID_DIR}/"$0".pid && exec claude "$@"`;
-                    return spawn("sbx", ["exec", "-i", "--no-progress", sandbox, "sh", "-c", script, name, ...spawnOpts.args], {
+                    const workdir = this.opts.cwd ? ["-w", this.opts.cwd] : [];
+                    return spawn("sbx", ["exec", "-i", "--no-progress", ...workdir, sandbox, "sh", "-c", script, name, ...spawnOpts.args], {
                         stdio: ["pipe", "pipe", "pipe"],
                         signal: spawnOpts.signal,
                     });
@@ -206,7 +222,7 @@ export class RelaySession {
             await this.close();
             throw new Error(`failed to start claude in sandbox "${sandbox}": ${e?.message ?? e}${detail}`);
         }
-        this.log({ type: "relay", subtype: "started", name, sandbox, model: this.opts.model, resume: this.opts.resume ?? null });
+        this.log({ type: "relay", subtype: "started", name, sandbox, model: this.opts.model, cwd: this.opts.cwd ?? null, resume: this.opts.resume ?? null });
     }
 
     private async pump(): Promise<void> {
@@ -270,18 +286,24 @@ export class RelaySession {
     }
 
     private saveState(): void {
-        const state = { sessionId: this.sessionId, sandbox: this.opts.sandbox, model: this.opts.model, updatedAt: new Date().toISOString() };
+        const state = { sessionId: this.sessionId, sandbox: this.opts.sandbox, model: this.opts.model, cwd: this.opts.cwd ?? null, updatedAt: new Date().toISOString() };
         writeFileSync(this.paths.state, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
     }
 
-    static lastSessionId(sandbox: string, name: string): string | undefined {
+    // 前回の session_id と作業ディレクトリ（resume_last で使う）
+    static lastState(sandbox: string, name: string): SavedState {
         const p = sessionPaths(sandbox, name).state;
-        if (!existsSync(p)) return undefined;
+        if (!existsSync(p)) return {};
         try {
-            return JSON.parse(readFileSync(p, "utf8")).sessionId;
+            const s = JSON.parse(readFileSync(p, "utf8"));
+            return { sessionId: s.sessionId ?? undefined, cwd: s.cwd ?? undefined };
         } catch {
-            return undefined;
+            return {};
         }
+    }
+
+    static lastSessionId(sandbox: string, name: string): string | undefined {
+        return RelaySession.lastState(sandbox, name).sessionId;
     }
 
     // 同じ clientMessageId のターンがあれば、それを返す（二重送信の防止）
@@ -362,6 +384,7 @@ export class RelaySession {
             name: this.opts.name,
             sandbox: this.opts.sandbox,
             model: this.opts.model,
+            cwd: this.opts.cwd ?? null,
             session_id: this.sessionId ?? null,
             alive: this.alive,
             exit_reason: this.exitReason ?? null,
