@@ -37,7 +37,7 @@ Keeping the isolation provided by sbx comes first.
 - The host's environment variables, credentials, and `~/.claude/` are not passed to the sandbox. claude inside the sandbox uses sbx's standard authentication
 - The sub agent can modify the directories mounted into the sandbox. See "Creating the sandbox" for what to watch out for when the mounts contain things the host runs
 - Output from the sub agent is treated as untrusted data
-    - MCP responses return it in `untrusted_sub_agent_output`, and the tool descriptions say so
+    - MCP responses return it in `untrusted_sub_agent_output`, and the MCP tool descriptions say so
     - It is never run as a host command
     - The watch pane strips control characters before displaying it
 - The MCP server's `canUseTool` decides on the sub agent's tool use. By default everything is allowed (isolation is left to sbx), and only the tools listed in `SBX_RELAY_DENY_TOOLS` are denied
@@ -47,7 +47,7 @@ Keeping the isolation provided by sbx comes first.
 
 ## Installation
 
-Clone this repository and install the dependencies.
+Node.js 22.18 or later is required. Clone this repository and install the dependencies.
 
 ```sh
 git clone https://github.com/ngyuki/sbx-claude-relay.git
@@ -103,7 +103,7 @@ Register the MCP server in `.mcp.json` of the repository where you want to use t
 - For `args`, specify the absolute path of `src/server.ts` in the cloned sbx-claude-relay
 - The target sandbox name is determined automatically. If `SBX_RELAY_SANDBOX` is unset or empty, the `name` in `sbxenv.yaml` in the directory where Claude Code was started (or `CLAUDE_PROJECT_DIR` if it is not empty) is used. If there is no `name` or no `sbxenv.yaml`, the name is `<agent>-<directory name>`, the same rule as `sbx env create`
     - If you changed the name with `sbx env create --name`, or `name` uses an expression (`${{ ... }}`), set it with `SBX_RELAY_SANDBOX`
-    - The chosen name can be checked in `sandbox` and `sandbox_source` of the `status` tool
+    - The chosen name can be checked in `sandbox` and `sandbox_source` of the `status` MCP tool
 
 Settings can be changed with environment variables. When a variable is unset or empty, the default is used.
 
@@ -117,17 +117,19 @@ Settings can be changed with environment variables. When a variable is unset or 
 
 ## Skill
 
-A skill (`skills/sbx-claude-relay/SKILL.md`) is provided so that the main agent uses the tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
+A skill (`skills/sbx-claude-relay/SKILL.md`) is provided so that the main agent uses the MCP tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
 
-From the cloned directory, create a symbolic link in `.claude/skills/` of the repository where you want to use it, or in `~/.claude/skills/`.
+The skill can be installed with `npx skills` or `gh skill`.
 
 ```sh
-ln -s /path/to/sbx-claude-relay/skills/sbx-claude-relay ~/.claude/skills/sbx-claude-relay
+npx skills add ngyuki/sbx-claude-relay -g
+# or
+gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
 ```
 
-## Tools
+## MCP tools
 
-| Tool        | Description                                                                                |
+| MCP tool    | Description                                                                                |
 |-------------|--------------------------------------------------------------------------------------------|
 | `start`     | Starts the sub agent. `resume_session_id` or `resume_last` resumes a previous conversation |
 | `send`      | Sends a message and waits up to `wait_seconds` seconds for the result                      |
@@ -166,7 +168,7 @@ So this server starts claude in stream-json mode with `sbx exec -i` and reads an
 ## Why this approach
 
 - **Keep it running**: restarting with `claude -p --resume` for every instruction adds about 1.5 seconds per turn. A persistent process takes 20 to 30 ms
-- **Make it an MCP server**: the MCP server holds the process, orders the turns, and passes the results, so the main agent only has to call tools. There is no separate daemon, and the sub agent stops when the host session ends
+- **Make it an MCP server**: the MCP server holds the process, orders the turns, and passes the results, so the main agent only has to call MCP tools. There is no separate daemon, and the sub agent stops when the host session ends
 - **Use the Agent SDK**: interrupting a running turn and allowing or denying the sub agent's tool use are handled through the SDK's official API. Neither is documented as part of the CLI protocol
 
 The alternatives that were considered and rejected (a separate daemon, Bash background jobs, driving tmux, an implementation in Go, and so on) and the reasons are described in [notes/design.md](notes/design.md) (Japanese).
@@ -189,7 +191,7 @@ To try out the skill while editing it, `npm run skill:link` creates a symbolic l
 
 ### Tests
 
-The smoke test actually runs Claude Code inside the sandbox and checks each tool. It incurs API usage costs.
+The smoke test actually runs Claude Code inside the sandbox and checks each MCP tool. It incurs API usage costs.
 
 ```sh
 node tests/smoke.ts

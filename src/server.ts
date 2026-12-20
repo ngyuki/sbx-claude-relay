@@ -9,6 +9,7 @@
 //
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -111,7 +112,9 @@ function openWatchPane(name: string, target: string | undefined): Promise<string
 
 const nameSchema = z.string().regex(NAME_PATTERN).default("main").describe("Session name. Use different names to run several sub agents in parallel.");
 
-const server = new McpServer({ name: "sbx-claude-relay", version: "0.1.0" });
+// package.json は src/ の 1 つ上にある
+const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+const server = new McpServer({ name: "sbx-claude-relay", version: packageJson.version });
 
 server.registerTool(
     "start",

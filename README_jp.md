@@ -37,7 +37,7 @@ sbx による隔離を保つことを優先しています。
 - ホストの環境変数、認証情報、`~/.claude/` は、サンドボックスに渡しません。サンドボックス内の claude は sbx 標準の認証を使います
 - サンドボックスにマウントしたディレクトリは、サブエージェントが書き換えられます。マウント先にホストで実行されるものがあるときの注意は「サンドボックスの作成」を参照してください
 - サブエージェントの出力は信頼できないデータとして扱います
-    - MCP の応答では `untrusted_sub_agent_output` に入れて返し、ツールの説明にもそう書いています
+    - MCP の応答では `untrusted_sub_agent_output` に入れて返し、MCP ツールの説明にもそう書いています
     - ホストのコマンドとして実行することはありません
     - watch のペインでは、制御文字を取り除いてから表示します
 - サブエージェントのツール実行は、MCP サーバーの `canUseTool` で判断します。既定ではすべて許可し（隔離は sbx に任せています）、`SBX_RELAY_DENY_TOOLS` に指定したツールだけを拒否します
@@ -47,7 +47,7 @@ sbx による隔離を保つことを優先しています。
 
 ## インストール
 
-このリポジトリを clone して依存パッケージをインストールします。
+Node.js 22.18 以降が必要です。このリポジトリを clone して依存パッケージをインストールします。
 
 ```sh
 git clone https://github.com/ngyuki/sbx-claude-relay.git
@@ -103,7 +103,7 @@ workspace: ${{ env.projectDir }}
 - `args` には、clone した sbx-claude-relay の `src/server.ts` を絶対パスで指定します
 - 対象のサンドボックス名は自動で決まります。`SBX_RELAY_SANDBOX` が未設定か空なら、Claude Code を起動したディレクトリ（環境変数 `CLAUDE_PROJECT_DIR` が空でなければそのディレクトリ）の `sbxenv.yaml` の `name` を使います。`name` や `sbxenv.yaml` が無いときは、`sbx env create` と同じ規則で `<agent>-<ディレクトリ名>` にします
     - `sbx env create --name` で名前を変えたときや、`name` に式（`${{ ... }}`）を使っているときは、`SBX_RELAY_SANDBOX` で指定します
-    - 決まった名前は、`status` ツールの `sandbox` と `sandbox_source` で確認できます
+    - 決まった名前は、`status` MCP ツールの `sandbox` と `sandbox_source` で確認できます
 
 設定は環境変数で変えられます。未設定か空の値のときは、既定値を使います。
 
@@ -117,17 +117,19 @@ workspace: ${{ env.projectDir }}
 
 ## スキル
 
-メインエージェントがツールを正しく使えるように、スキル（`skills/sbx-claude-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
+メインエージェントが MCP ツールを正しく使えるように、スキル（`skills/sbx-claude-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
 
-clone したディレクトリから、使いたいリポジトリの `.claude/skills/` か、`~/.claude/skills/` にシンボリックリンクを張ります。
+スキルは `npx skills` または `gh skill` でインストールできます。
 
 ```sh
-ln -s /path/to/sbx-claude-relay/skills/sbx-claude-relay ~/.claude/skills/sbx-claude-relay
+npx skills add ngyuki/sbx-claude-relay -g
+# or
+gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
 ```
 
-## ツール
+## MCP ツール
 
-| ツール      | 説明                                                                                      |
+| MCP ツール  | 説明                                                                                      |
 |-------------|-------------------------------------------------------------------------------------------|
 | `start`     | サブエージェントを起動します。`resume_session_id` か `resume_last` で前の会話を再開します |
 | `send`      | メッセージを送り、最大 `wait_seconds` 秒だけ結果を待ちます                                |
@@ -166,7 +168,7 @@ Claude Code には、セッション同士やエージェント同士を連携�
 ## この方式を選んだ理由
 
 - **常駐させる**：指示のたびに `claude -p --resume` で起動し直すと、1 ターンあたり約 1.5 秒余計にかかります。常駐させれば 20〜30ms で済みます
-- **MCP サーバーにする**：プロセスの保持、ターンの順番の管理、結果の受け渡しを MCP サーバーが受け持つので、メインエージェントはツールを呼ぶだけで済みます。独立したデーモンは置かず、ホスト側のセッションが終わればサブエージェントも止まります
+- **MCP サーバーにする**：プロセスの保持、ターンの順番の管理、結果の受け渡しを MCP サーバーが受け持つので、メインエージェントは MCP ツールを呼ぶだけで済みます。独立したデーモンは置かず、ホスト側のセッションが終わればサブエージェントも止まります
 - **Agent SDK を使う**：実行中のターンの割り込みと、サブエージェントのツール実行の許可・拒否を、SDK の公式の API で扱えます。この 2 つは CLI のプロトコルとしては文書化されていません
 
 検討して採用しなかった案（独立デーモン、Bash のバックグラウンド実行、tmux の操作、Go での実装など）とその理由は、[notes/design.md](notes/design.md) にまとめています。
@@ -189,7 +191,7 @@ Claude Code には、セッション同士やエージェント同士を連携�
 
 ### テスト
 
-実際にサンドボックス内の Claude Code を動かして、各ツールを確認します。API の利用料がかかります。
+実際にサンドボックス内の Claude Code を動かして、各 MCP ツールを確認します。API の利用料がかかります。
 
 ```sh
 node tests/smoke.ts

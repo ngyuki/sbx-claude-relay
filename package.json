@@ -1,11 +1,37 @@
 {
-  "name": "sbx-claude-relay",
+  "name": "@ngyuki/sbx-claude-relay",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "description": "MCP server that drives Claude Code inside a Docker Sandbox (sbx) as a persistent multi-turn agent",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "claude",
+    "claude-code",
+    "docker-sandbox",
+    "sbx"
+  ],
+  "homepage": "https://github.com/ngyuki/sbx-claude-relay",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ngyuki/sbx-claude-relay.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ngyuki/sbx-claude-relay/issues"
+  },
+  "author": {
+    "name": "Toshiyuki Goto",
+    "email": "ngyuki.jp@gmail.com",
+    "url": "https://github.com/ngyuki/"
+  },
   "scripts": {
     "start": "node src/server.ts",
     "skill:link": "d=\"$HOME/.claude/skills/sbx-claude-relay\"; if [ -e \"$d\" ] && [ ! -L \"$d\" ]; then echo \"$d exists and is not a symlink; remove it first\" >&2; exit 1; fi; mkdir -p \"$HOME/.claude/skills\" && ln -sfn \"$PWD/skills/sbx-claude-relay\" \"$d\" && ls -l \"$d\""
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.353",
