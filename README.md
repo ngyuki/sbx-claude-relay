@@ -47,15 +47,13 @@ Keeping the isolation provided by sbx comes first.
 
 ## Installation
 
-Node.js 22.18 or later is required. Clone this repository and install the dependencies.
+Node.js 22.18 or later and [mise](https://mise.jdx.dev/) are required. Install the release from GitHub with mise.
 
 ```sh
-git clone https://github.com/ngyuki/sbx-claude-relay.git
-cd sbx-claude-relay
-npm ci
+mise use -g github:ngyuki/sbx-claude-relay
 ```
 
-You will specify `src/main.ts` in the cloned location as an absolute path in `.mcp.json` later.
+This installs the `sbx-claude-relay` command, a single JavaScript file that runs with the `node` on `PATH`. The file bundles the dependencies, including Anthropic's Claude Agent SDK. The bundled third-party code is subject to its own licenses, which are included in `THIRD_PARTY_LICENSES` in the archive.
 
 ## Creating the sandbox
 
@@ -80,7 +78,7 @@ When writing `sbxenv.yaml`, keep the following in mind.
 - Specify `agent: claude`. The sub agent is started with the `claude` command inside the sandbox
 - You can omit `name`. Without it, the sandbox name becomes `<agent>-<directory name>` (for example `claude-myrepo`). The MCP server determines the sandbox name with the same rule (see "Registration")
 - The sub agent can modify mounted directories. If things the host runs (sbx-claude-relay itself, `.mcp.json`, `.claude/`, git hooks, npm scripts, and so on) are inside a mount, changes made by the sub agent may end up running on the host
-    - Always keep sbx-claude-relay itself outside the mounts, because the host runs it directly as an MCP server
+    - Always keep sbx-claude-relay itself outside the mounts, because the host runs it directly as an MCP server. When installed with mise, it is placed in mise's install directory
     - If you mount the whole repository, the sub agent can also modify `.mcp.json`, `.claude/`, git hooks, and npm scripts. Review the changes before using them on the host, or mount only the directories that need to be writable as writable
     - Mount directories the sub agent only needs to read under `additionalWorkspaces` with `readOnly: true`
 
@@ -93,14 +91,13 @@ Register the MCP server in `.mcp.json` of the repository where you want to use t
   "mcpServers": {
     "sbx-claude-relay": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/sbx-claude-relay/src/main.ts"]
+      "command": "sbx-claude-relay"
     }
   }
 }
 ```
 
-- For `args`, specify the absolute path of `src/main.ts` in the cloned sbx-claude-relay
+- Claude Code must find the `sbx-claude-relay` command on its `PATH`. Start Claude Code from a shell where mise is activated, or add mise's shims directory to `PATH`
 - The target sandbox name is determined automatically. If `SBX_RELAY_SANDBOX` is unset or empty, the `name` in `sbxenv.yaml` in the directory where Claude Code was started (or `CLAUDE_PROJECT_DIR` if it is not empty) is used. If there is no `name` or no `sbxenv.yaml`, the name is `<agent>-<directory name>`, the same rule as `sbx env create`
     - If you changed the name with `sbx env create --name`, or `name` uses an expression (`${{ ... }}`), set it with `SBX_RELAY_SANDBOX`
     - The chosen name can be checked in `sandbox` and `sandbox_source` of the `status` MCP tool
@@ -195,9 +192,20 @@ To try out the skill while editing it, `npm run skill:link` creates a symbolic l
 
 ### Tests
 
-The smoke test actually runs Claude Code inside the sandbox and checks each MCP tool. It incurs API usage costs.
+`tests/startup.ts` checks that the MCP server starts and responds, without using a sandbox or the API. GitHub Actions also runs it on every push to a branch.
+
+```sh
+node tests/startup.ts                            # src/main.ts
+node tests/startup.ts dist/sbx-claude-relay.js   # the bundled file
+```
+
+`tests/smoke.ts` actually runs Claude Code inside the sandbox and checks each MCP tool. It incurs API usage costs. It needs sbx, so it cannot run on GitHub Actions; run it locally.
 
 ```sh
 node tests/smoke.ts
 SMOKE_WATCH=1 node tests/smoke.ts   # also checks the watch pane inside tmux
 ```
+
+### Release
+
+Bump `version` in `package.json`, commit it, and push a tag for the same version (for example `v0.0.2`). GitHub Actions then attaches `sbx-claude-relay-<tag>.tar.gz` to the release. The archive contains the bundled file as the `sbx-claude-relay` command, `LICENSE`, and `THIRD_PARTY_LICENSES`. It fails if the tag and `version` differ.

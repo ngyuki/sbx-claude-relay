@@ -1,0 +1,46 @@
+# v で始まるタグ（例: v0.0.1）をプッシュすると、1 ファイルにまとめた MCP サーバーをリリースに添付する
+# mise の github バックエンドで入れられるよう、アーカイブの直下に実行ファイル sbx-claude-relay を置いた tar.gz にする
+# バンドルには依存のコードが入るので、LICENSE と依存のライセンス文（THIRD_PARTY_LICENSES）も同じ場所に入れる
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # バンドルに埋め込むバージョンは package.json から取るので、タグと合っていなければ止める
+      - name: Check the tag matches package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - run: node_modules/.bin/tsc -p .
+      - run: npm run bundle
+      # shebang は src/main.ts から入る。esbuild の出力には実行権限が付かないので付ける
+      - name: Create the archive
+        run: |
+          mkdir -p release
+          cp dist/sbx-claude-relay.js release/sbx-claude-relay
+          chmod +x release/sbx-claude-relay
+          cp LICENSE dist/THIRD_PARTY_LICENSES release/
+          tar -czf "sbx-claude-relay-$GITHUB_REF_NAME.tar.gz" -C release sbx-claude-relay LICENSE THIRD_PARTY_LICENSES
+          tar -tvzf "sbx-claude-relay-$GITHUB_REF_NAME.tar.gz"
+      - run: node tests/startup.ts release/sbx-claude-relay
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "sbx-claude-relay-$GITHUB_REF_NAME.tar.gz" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

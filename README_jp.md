@@ -47,15 +47,13 @@ sbx による隔離を保つことを優先しています。
 
 ## インストール
 
-Node.js 22.18 以降が必要です。このリポジトリを clone して依存パッケージをインストールします。
+Node.js 22.18 以降と [mise](https://mise.jdx.dev/) が必要です。GitHub のリリースから mise でインストールします。
 
 ```sh
-git clone https://github.com/ngyuki/sbx-claude-relay.git
-cd sbx-claude-relay
-npm ci
+mise use -g github:ngyuki/sbx-claude-relay
 ```
 
-clone した場所の `src/main.ts` を、あとで `.mcp.json` に絶対パスで指定します。
+`sbx-claude-relay` コマンドが入ります。1 ファイルの JavaScript で、`PATH` にある `node` で動きます。このファイルには、Anthropic の Claude Agent SDK を含む依存パッケージが入っています。依存のコードにはそれぞれのライセンスが適用され、そのライセンス文はアーカイブの `THIRD_PARTY_LICENSES` に入っています。
 
 ## サンドボックスの作成
 
@@ -80,7 +78,7 @@ workspace: ${{ env.projectDir }}
 - `agent: claude` を指定します。サブエージェントは、サンドボックスの中の `claude` コマンドで起動します
 - `name` は省いてかまいません。省くと、サンドボックス名は `<agent>-<ディレクトリ名>`（例：`claude-myrepo`）になります。MCP サーバーは、同じ規則でサンドボックス名を決めます（「登録」を参照）
 - マウントしたディレクトリは、サブエージェントが書き換えられます。ホストで実行されるもの（sbx-claude-relay 本体、`.mcp.json`、`.claude/`、git の hooks、npm scripts など）がマウント先にあると、サブエージェントの変更がホストで実行されるおそれがあります
-    - sbx-claude-relay 本体は、必ずマウント先の外に置きます。MCP サーバーとしてホストで直接実行されるためです
+    - sbx-claude-relay 本体は、必ずマウント先の外に置きます。MCP サーバーとしてホストで直接実行されるためです。mise で入れれば、mise のインストール先に置かれます
     - リポジトリ全体をマウントすると、`.mcp.json`、`.claude/`、git の hooks、npm scripts もサブエージェントが書き換えられます。ホストで使う前に変更を確認するか、書き換えが必要なディレクトリだけを書き込み可能でマウントします
     - サブエージェントに読ませるだけでよいディレクトリは、`additionalWorkspaces` に `readOnly: true` を付けてマウントします
 
@@ -93,14 +91,13 @@ workspace: ${{ env.projectDir }}
   "mcpServers": {
     "sbx-claude-relay": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/sbx-claude-relay/src/main.ts"]
+      "command": "sbx-claude-relay"
     }
   }
 }
 ```
 
-- `args` には、clone した sbx-claude-relay の `src/main.ts` を絶対パスで指定します
+- Claude Code が `PATH` から `sbx-claude-relay` コマンドを見つけられる必要があります。mise を有効にしたシェルから Claude Code を起動するか、mise の shims のディレクトリを `PATH` に入れます
 - 対象のサンドボックス名は自動で決まります。`SBX_RELAY_SANDBOX` が未設定か空なら、Claude Code を起動したディレクトリ（環境変数 `CLAUDE_PROJECT_DIR` が空でなければそのディレクトリ）の `sbxenv.yaml` の `name` を使います。`name` や `sbxenv.yaml` が無いときは、`sbx env create` と同じ規則で `<agent>-<ディレクトリ名>` にします
     - `sbx env create --name` で名前を変えたときや、`name` に式（`${{ ... }}`）を使っているときは、`SBX_RELAY_SANDBOX` で指定します
     - 決まった名前は、`status` MCP ツールの `sandbox` と `sandbox_source` で確認できます
@@ -195,9 +192,20 @@ Claude Code には、セッション同士やエージェント同士を連携�
 
 ### テスト
 
-実際にサンドボックス内の Claude Code を動かして、各 MCP ツールを確認します。API の利用料がかかります。
+`tests/startup.ts` は、サンドボックスと API を使わずに、MCP サーバーが起動して応答するかを確認します。GitHub Actions でもブランチへのプッシュのたびに実行します。
+
+```sh
+node tests/startup.ts                            # src/main.ts
+node tests/startup.ts dist/sbx-claude-relay.js   # バンドルしたファイル
+```
+
+`tests/smoke.ts` は、実際にサンドボックス内の Claude Code を動かして、各 MCP ツールを確認します。API の利用料がかかります。sbx が要るので GitHub Actions では動かせず、手元で実行します。
 
 ```sh
 node tests/smoke.ts
 SMOKE_WATCH=1 node tests/smoke.ts   # tmux の中で watch ペインも確認する
 ```
+
+### リリース
+
+`package.json` の `version` を上げてコミットし、同じバージョンのタグ（例：`v0.0.2`）をプッシュすると、GitHub Actions が `sbx-claude-relay-<タグ>.tar.gz` をリリースに添付します。アーカイブには、バンドルしたファイル（`sbx-claude-relay` コマンド）、`LICENSE`、`THIRD_PARTY_LICENSES` が入ります。タグと `version` が違うときは失敗します。

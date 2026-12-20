@@ -36,6 +36,9 @@ Host
 | `src/paths.ts`                     | ホスト側の作業ファイルの場所、サンドボックス名とセッション名の検証、制御文字の除去               |
 | `src/watch.ts`                     | イベントログを追跡して tmux のペインに表示する（表示専用）                                       |
 | `tests/smoke.ts`                   | MCP クライアントとして全ツールを呼ぶスモークテスト                                               |
+| `tests/startup.ts`                 | サンドボックスと API を使わずに、MCP サーバーの起動、start、watch を確かめる（CI 用）            |
+| `scripts/third-party-licenses.ts`  | バンドルに入った依存パッケージのライセンス文を `dist/THIRD_PARTY_LICENSES` にまとめる            |
+| `.github/workflows/`               | ブランチのプッシュで型チェックと起動の確認、`v*` のタグでバンドルをリリースに添付する            |
 | `.mcp.json`                        | Claude Code への登録（プロジェクトスコープ）                                                     |
 | `sbxenv.yaml`                      | このリポジトリのサンドボックスの定義（`sbx env create` で使う）                                  |
 | `skills/sbx-claude-relay/SKILL.md` | メインエージェント向けのスキル（ツールの使い方、待ち方、結果とエラーの扱い）                     |
@@ -157,6 +160,7 @@ Host
     - watch を別のスクリプトとして起動する方法では、バンドルしたときに起動するファイルがありません
 - 配布物は、`npm run bundle` で依存も含めて esbuild で 1 ファイル（`dist/sbx-claude-relay.js`）にまとめたものだけです。npm には公開しません
     - バージョンは `--define` で `SBX_RELAY_VERSION` として埋め込みます。バンドルの横には `package.json` が無いためです。src から動かすときは `package.json` を読みます
+    - バンドルには依存のコードが入るため、`npm run bundle` は esbuild の metafile からバンドルに入ったパッケージを割り出し、そのライセンス文を `dist/THIRD_PARTY_LICENSES` にまとめます（`scripts/third-party-licenses.ts`）。リリースのアーカイブには、これと `LICENSE` も入れます
 
 ## 不変条件
 

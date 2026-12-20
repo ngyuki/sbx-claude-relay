@@ -29,6 +29,7 @@ sbx（Docker Sandboxes）内の Claude Code を、ホスト側の Claude Code �
 
 - 型チェック：`node_modules/.bin/tsc -p .`
 - 1 ファイルのバンドル：`npm run bundle`（`dist/sbx-claude-relay.js`。依存を足したり変えたりしたら、これで動くかも確かめる）
+- 起動の確認：`node tests/startup.ts`（サンドボックスと API を使わない。引数でバンドルを指定できる。GitHub Actions でも実行する）
 - 動作確認：`node tests/smoke.ts`（サンドボックス内の claude を動かすので API の利用料がかかる。実行前にユーザーの了承を得る）
 - 実装が `notes/` の記述とずれたら、`notes/design.md`（必要なら `notes/requirements.md`）も更新する
 - 新しく実測したことは `notes/verification.md` に章として追記し、使ったスクリプトは `experiments/` に置いて `experiments/README.md` の表に加える

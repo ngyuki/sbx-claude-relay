@@ -28,7 +28,7 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "bundle": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --define:SBX_RELAY_VERSION=\\\"$npm_package_version\\\" --outfile=dist/sbx-claude-relay.js",
+    "bundle": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --define:SBX_RELAY_VERSION=\\\"$npm_package_version\\\" --outfile=dist/sbx-claude-relay.js --metafile=dist/meta.json && node scripts/third-party-licenses.ts dist/meta.json dist/THIRD_PARTY_LICENSES",
     "skill:link": "d=\"$HOME/.claude/skills/sbx-claude-relay\"; if [ -e \"$d\" ] && [ ! -L \"$d\" ]; then echo \"$d exists and is not a symlink; remove it first\" >&2; exit 1; fi; mkdir -p \"$HOME/.claude/skills\" && ln -sfn \"$PWD/skills/sbx-claude-relay\" \"$d\" && ls -l \"$d\""
   },
   "engines": {
