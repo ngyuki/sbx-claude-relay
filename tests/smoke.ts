@@ -1,5 +1,6 @@
 // MCP クライアントとして sbx-claude-relay の各ツールを呼び出し、一連の動作を確認する
-// usage: node tests/smoke.ts
+// usage: node tests/smoke.ts [SERVER_SCRIPT]
+// SERVER_SCRIPT を省くと src/main.ts を使う。バンドルした 1 ファイルを確かめるときに渡す
 // 実際に sbx 内の Claude Code を動かすので、API の利用料がかかる
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -7,7 +8,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-const serverPath = fileURLToPath(new URL("../src/server.ts", import.meta.url));
+const serverPath = process.argv[2] ?? fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const sandbox = process.env.SBX_RELAY_SANDBOX || "sbx-claude-relay";
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);

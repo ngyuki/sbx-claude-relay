@@ -200,6 +200,9 @@ export class RelaySession {
                     for (const line of data.split("\n")) if (line.trim() !== "") this.stderrTail.push(line);
                     this.stderrTail.splice(0, Math.max(0, this.stderrTail.length - STDERR_TAIL_LINES));
                 },
+                // 省くと SDK が node_modules からホスト用の claude 本体を探し、バンドルした 1 ファイルでは見つからずに失敗する
+                // 起動は spawnClaudeCodeProcess で行うので値は使われない。拡張子が .js などでなければ引数にも入らない
+                pathToClaudeCodeExecutable: "claude",
                 // ホストの実行ファイルパスや環境変数は使わず、サンドボックス内の claude を起動する
                 spawnClaudeCodeProcess: (spawnOpts) => {
                     const script = `mkdir -p ${SANDBOX_PID_DIR} && echo $$ > ${SANDBOX_PID_DIR}/"$0".pid && exec claude "$@"`;

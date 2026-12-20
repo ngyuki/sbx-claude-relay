@@ -10,7 +10,6 @@
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -97,8 +96,8 @@ function shellQuote(s: string): string {
 function openWatchPane(name: string, target: string | undefined): Promise<string> {
     const target_ = target ?? process.env.TMUX_PANE;
     if (!process.env.TMUX && !target) return Promise.reject(new Error("not running inside tmux; pass tmux_target to choose a pane"));
-    const watchScript = fileURLToPath(new URL("./watch.ts", import.meta.url));
-    const cmd = [process.execPath, watchScript, sandbox(), name].map(shellQuote).join(" ");
+    // 今動いている入口（src/main.ts か、バンドルした 1 ファイル）を watch のサブコマンドで起動する
+    const cmd = [process.execPath, process.argv[1], "watch", sandbox(), name].map(shellQuote).join(" ");
     const args = ["split-window", ...WATCH_SPLIT_ARGS, "-P", "-F", "#{pane_id}"];
     if (target_) args.push("-t", target_);
     args.push(cmd);
@@ -112,9 +111,13 @@ function openWatchPane(name: string, target: string | undefined): Promise<string
 
 const nameSchema = z.string().regex(NAME_PATTERN).default("main").describe("Session name. Use different names to run several sub agents in parallel.");
 
-// package.json は src/ の 1 つ上にある
-const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
-const server = new McpServer({ name: "sbx-claude-relay", version: packageJson.version });
+// バンドルした 1 ファイルでは、esbuild の --define で埋め込んだバージョンを使う
+// src/ から実行するときは、1 つ上にある package.json から読む
+declare const SBX_RELAY_VERSION: string | undefined;
+const version = typeof SBX_RELAY_VERSION === "string"
+    ? SBX_RELAY_VERSION
+    : (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
+const server = new McpServer({ name: "sbx-claude-relay", version });
 
 server.registerTool(
     "start",

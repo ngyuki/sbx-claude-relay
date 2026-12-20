@@ -55,7 +55,7 @@ cd sbx-claude-relay
 npm ci
 ```
 
-clone した場所の `src/server.ts` を、あとで `.mcp.json` に絶対パスで指定します。
+clone した場所の `src/main.ts` を、あとで `.mcp.json` に絶対パスで指定します。
 
 ## サンドボックスの作成
 
@@ -94,13 +94,13 @@ workspace: ${{ env.projectDir }}
     "sbx-claude-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/sbx-claude-relay/src/server.ts"]
+      "args": ["/path/to/sbx-claude-relay/src/main.ts"]
     }
   }
 }
 ```
 
-- `args` には、clone した sbx-claude-relay の `src/server.ts` を絶対パスで指定します
+- `args` には、clone した sbx-claude-relay の `src/main.ts` を絶対パスで指定します
 - 対象のサンドボックス名は自動で決まります。`SBX_RELAY_SANDBOX` が未設定か空なら、Claude Code を起動したディレクトリ（環境変数 `CLAUDE_PROJECT_DIR` が空でなければそのディレクトリ）の `sbxenv.yaml` の `name` を使います。`name` や `sbxenv.yaml` が無いときは、`sbx env create` と同じ規則で `<agent>-<ディレクトリ名>` にします
     - `sbx env create --name` で名前を変えたときや、`name` に式（`${{ ... }}`）を使っているときは、`SBX_RELAY_SANDBOX` で指定します
     - 決まった名前は、`status` MCP ツールの `sandbox` と `sandbox_source` で確認できます
@@ -186,6 +186,10 @@ Claude Code には、セッション同士やエージェント同士を連携�
 ## 開発
 
 このリポジトリにも `sbxenv.yaml`（サンドボックス名 `sbx-claude-relay`、`workspace/` だけをマウント）と `.mcp.json` があります。リポジトリのルートで `npm install` と `sbx env create` を実行すれば、このディレクトリで Claude Code から使えます。
+
+開発中は `src/*.ts` を Node の型ストリップで直接実行します（`.mcp.json` も入口の `src/main.ts` を指しています）。
+
+`npm run bundle` は、依存も含めて 1 ファイル（`dist/sbx-claude-relay.js`）にまとめます。Node があれば、このファイルだけで動きます。
 
 スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills/sbx-claude-relay` からこのリポジトリの `skills/sbx-claude-relay` にシンボリックリンクを張ります。シンボリックリンク以外のものが既にあるときは、何もせずに止まります。
 

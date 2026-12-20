@@ -356,3 +356,14 @@ MCP サーバーとして実装する前に、公式ドキュメント（code.cl
     - Agent SDK の `spawnClaudeCodeProcess` で同じことをすると、SDK のエラーは `Claude Code process exited with code 127` だけで、chdir のメッセージは `stderr` のコールバックに届きませんでした
 - `--resume` は、会話を始めたディレクトリと違うディレクトリでも同じ会話を再開できました。ワークスペースの直下で始めた会話をサブディレクトリで再開した場合も、その逆も、覚えさせた合言葉を答えました
     - 試したのは、ワークスペースの直下とそのサブディレクトリの組み合わせだけです
+
+## 13. 1 ファイルにまとめた MCP サーバー（実測）
+
+スクリプトは `experiments/bundle.sh` です。`npm run bundle`（esbuild）で依存ごと 1 ファイルにまとめた `dist/sbx-claude-relay.js` を、ほかのファイルが無いディレクトリに写して動かしました。
+
+- 大きさは約 2.9 MB でした。`bun build --compile` でランタイムごと 1 つの実行ファイルにすると 100 MB を超えたので、Node が入っている前提の 1 ファイルにしました
+- Node 26 と Node 24 で、`initialize`、`tools/list`、`status` が返りました。`serverInfo.version` には `--define` で埋め込んだ `package.json` のバージョンが入りました
+- 依存の CommonJS が `require` を使うことによる「Dynamic require of ... is not supported」のエラーは出ませんでした。`createRequire` のバナーは付けていません
+- `watch` のサブコマンドは、イベントログが無いときも待ち続け、引数が足りないときは usage を出して終了コード 2 で終わりました
+- tmux の中で `SMOKE_WATCH=1 node tests/smoke.ts dist/sbx-claude-relay.js` を実行し、サブエージェントの起動、送受信、中断、再開、watch のペインまで、すべて通りました。Agent SDK が `claude` の起動を `spawnClaudeCodeProcess` に任せるので、SDK に同梱された CLI のファイルが無くても動きます
+    - Node 22 では試していません

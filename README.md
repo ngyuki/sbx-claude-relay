@@ -55,7 +55,7 @@ cd sbx-claude-relay
 npm ci
 ```
 
-You will specify `src/server.ts` in the cloned location as an absolute path in `.mcp.json` later.
+You will specify `src/main.ts` in the cloned location as an absolute path in `.mcp.json` later.
 
 ## Creating the sandbox
 
@@ -94,13 +94,13 @@ Register the MCP server in `.mcp.json` of the repository where you want to use t
     "sbx-claude-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/sbx-claude-relay/src/server.ts"]
+      "args": ["/path/to/sbx-claude-relay/src/main.ts"]
     }
   }
 }
 ```
 
-- For `args`, specify the absolute path of `src/server.ts` in the cloned sbx-claude-relay
+- For `args`, specify the absolute path of `src/main.ts` in the cloned sbx-claude-relay
 - The target sandbox name is determined automatically. If `SBX_RELAY_SANDBOX` is unset or empty, the `name` in `sbxenv.yaml` in the directory where Claude Code was started (or `CLAUDE_PROJECT_DIR` if it is not empty) is used. If there is no `name` or no `sbxenv.yaml`, the name is `<agent>-<directory name>`, the same rule as `sbx env create`
     - If you changed the name with `sbx env create --name`, or `name` uses an expression (`${{ ... }}`), set it with `SBX_RELAY_SANDBOX`
     - The chosen name can be checked in `sandbox` and `sandbox_source` of the `status` MCP tool
@@ -186,6 +186,10 @@ The alternatives that were considered and rejected (a separate daemon, Bash back
 ## Development
 
 This repository also has an `sbxenv.yaml` (sandbox name `sbx-claude-relay`, mounting only `workspace/`) and a `.mcp.json`. Run `npm install` and `sbx env create` at the repository root, and Claude Code can use it in this directory.
+
+During development, `src/*.ts` runs directly with Node's type stripping (`.mcp.json` also points to the entry point `src/main.ts`).
+
+`npm run bundle` bundles everything, dependencies included, into one file (`dist/sbx-claude-relay.js`). With Node installed, this file runs on its own.
 
 To try out the skill while editing it, `npm run skill:link` creates a symbolic link from `~/.claude/skills/sbx-claude-relay` to `skills/sbx-claude-relay` in this repository. If something other than a symbolic link is already there, it stops without doing anything.
 

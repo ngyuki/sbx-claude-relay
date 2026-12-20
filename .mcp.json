@@ -3,7 +3,7 @@
     "sbx-claude-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["${CLAUDE_PROJECT_DIR:-.}/src/server.ts"],
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/src/main.ts"],
       "env": {
         "SBX_RELAY_MODEL": "claude-sonnet-5-5"
       }

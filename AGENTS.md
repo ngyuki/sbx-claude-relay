@@ -4,7 +4,7 @@
 
 ## プロジェクト
 
-sbx（Docker Sandboxes）内の Claude Code を、ホスト側の Claude Code から常駐サブエージェントとして使うための stdio MCP サーバー。TypeScript（Node の型ストリップで直接実行）と Claude Agent SDK で実装している。
+sbx（Docker Sandboxes）内の Claude Code を、ホスト側の Claude Code から常駐サブエージェントとして使うための stdio MCP サーバー。TypeScript と Claude Agent SDK で実装している。開発中は Node の型ストリップで `src/*.ts`（入口は `src/main.ts`）を直接実行し、配布用には `npm run bundle` で依存ごと 1 ファイルにまとめる。
 
 ## 最初に読むもの
 
@@ -28,6 +28,7 @@ sbx（Docker Sandboxes）内の Claude Code を、ホスト側の Claude Code �
 ## 変更したとき
 
 - 型チェック：`node_modules/.bin/tsc -p .`
+- 1 ファイルのバンドル：`npm run bundle`（`dist/sbx-claude-relay.js`。依存を足したり変えたりしたら、これで動くかも確かめる）
 - 動作確認：`node tests/smoke.ts`（サンドボックス内の claude を動かすので API の利用料がかかる。実行前にユーザーの了承を得る）
 - 実装が `notes/` の記述とずれたら、`notes/design.md`（必要なら `notes/requirements.md`）も更新する
 - 新しく実測したことは `notes/verification.md` に章として追記し、使ったスクリプトは `experiments/` に置いて `experiments/README.md` の表に加える

@@ -1,6 +1,6 @@
 // MCP サーバーが書き出すイベントログ（JSON Lines）を追跡し、サブエージェントの動きを表示する
 // 表示専用で、サブエージェントのプロセスには一切触れない
-// usage: node src/watch.ts SANDBOX NAME
+// main.ts の watch サブコマンドから呼ばれる（usage: sbx-claude-relay watch SANDBOX NAME）
 import { openSync, readSync, fstatSync, closeSync, existsSync, statSync, readFileSync } from "node:fs";
 import { sessionPaths, isProcessAlive, sanitize } from "./paths.ts";
 
@@ -139,9 +139,11 @@ async function watch(sandbox: string, name: string): Promise<void> {
     }
 }
 
-const [sandbox, name] = process.argv.slice(2);
-if (!sandbox || !name) {
-    process.stderr.write("usage: node src/watch.ts SANDBOX NAME\n");
-    process.exit(2);
+export async function runWatch(args: string[]): Promise<void> {
+    const [sandbox, name] = args;
+    if (!sandbox || !name) {
+        process.stderr.write("usage: sbx-claude-relay watch SANDBOX NAME\n");
+        process.exit(2);
+    }
+    await watch(sandbox, name);
 }
-await watch(sandbox, name);
