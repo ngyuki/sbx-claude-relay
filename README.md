@@ -107,13 +107,13 @@ Register the MCP server in `.mcp.json` of the repository where you want to use t
 
 Settings can be changed with environment variables. When a variable is unset or empty, the default is used.
 
-| Variable                     | Default             | Description                                                                              |
-|------------------------------|---------------------|------------------------------------------------------------------------------------------|
-| `SBX_RELAY_SANDBOX`          | (automatic)         | Target sandbox name                                                                      |
-| `SBX_RELAY_MODEL`            | `claude-sonnet-5-5` | Default model of the sub agent                                                           |
-| `SBX_RELAY_DENY_TOOLS`       | (none)              | Tool names the sub agent may not use (comma-separated, for example `WebFetch,WebSearch`) |
-| `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | Upper limit in seconds that `send` and `wait` wait                                       |
-| `SBX_RELAY_WATCH_SPLIT_ARGS` | `-v -l 30%`         | Options for the `tmux split-window` that opens the watch pane (for example `-h -l 40%`)  |
+| Variable                     | Default             | Description                                                                                |
+|------------------------------|---------------------|--------------------------------------------------------------------------------------------|
+| `SBX_RELAY_SANDBOX`          | (automatic)         | Target sandbox name                                                                        |
+| `SBX_RELAY_MODEL`            | `claude-sonnet-5-5` | Default model of the sub agent                                                             |
+| `SBX_RELAY_DENY_TOOLS`       | (none)              | Tool names the sub agent may not use (comma-separated, for example `WebFetch,WebSearch`)   |
+| `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | Upper limit in seconds that `send` and `wait` wait                                         |
+| `SBX_RELAY_WATCH_SPLIT_ARGS` | `-d -v -l 30% -b`   | Options for the `tmux split-window` that opens the watch pane (for example `-d -h -l 40%`) |
 
 ## Skill
 

@@ -5,7 +5,7 @@
 //   SBX_RELAY_MODEL             既定のモデル（既定: claude-sonnet-5-5）
 //   SBX_RELAY_DENY_TOOLS        拒否するツール名（カンマ区切り。例: WebFetch,WebSearch）
 //   SBX_RELAY_MAX_WAIT_SECONDS  send/wait で待つ時間の上限（既定: 600）
-//   SBX_RELAY_WATCH_SPLIT_ARGS  watch のペインを開く tmux split-window のオプション（既定: -v -l 30%。例: -h -l 40%）
+//   SBX_RELAY_WATCH_SPLIT_ARGS  watch のペインを開く tmux split-window のオプション（既定: -d -v -l 30% -b。例: -d -h -l 40%）
 //
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
 import { execFile } from "node:child_process";
@@ -37,7 +37,7 @@ const DENY_TOOLS = (process.env.SBX_RELAY_DENY_TOOLS ?? "").split(",").map((s) =
 const MAX_WAIT_SECONDS = Number(process.env.SBX_RELAY_MAX_WAIT_SECONDS || 600);
 const DEFAULT_WAIT_SECONDS = 60;
 // シェルを通さずに tmux へ渡すので、空白で区切るだけにする
-const WATCH_SPLIT_ARGS = (process.env.SBX_RELAY_WATCH_SPLIT_ARGS || "-v -l 30%").split(/\s+/).filter(Boolean);
+const WATCH_SPLIT_ARGS = (process.env.SBX_RELAY_WATCH_SPLIT_ARGS || "-d -v -l 30% -b").split(/\s+/).filter(Boolean);
 
 const sessions = new Map<string, RelaySession>();
 
@@ -99,7 +99,7 @@ function openWatchPane(name: string, target: string | undefined): Promise<string
     if (!process.env.TMUX && !target) return Promise.reject(new Error("not running inside tmux; pass tmux_target to choose a pane"));
     const watchScript = fileURLToPath(new URL("./watch.ts", import.meta.url));
     const cmd = [process.execPath, watchScript, sandbox(), name].map(shellQuote).join(" ");
-    const args = ["split-window", "-d", ...WATCH_SPLIT_ARGS, "-P", "-F", "#{pane_id}"];
+    const args = ["split-window", ...WATCH_SPLIT_ARGS, "-P", "-F", "#{pane_id}"];
     if (target_) args.push("-t", target_);
     args.push(cmd);
     return new Promise((resolve, reject) => {

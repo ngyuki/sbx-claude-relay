@@ -113,7 +113,7 @@ workspace: ${{ env.projectDir }}
 | `SBX_RELAY_MODEL`            | `claude-sonnet-5-5` | サブエージェントの既定のモデル                                                 |
 | `SBX_RELAY_DENY_TOOLS`       | （なし）            | サブエージェントに使わせないツール名（カンマ区切り。例：`WebFetch,WebSearch`） |
 | `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | `send` と `wait` で待つ時間の上限（秒）                                        |
-| `SBX_RELAY_WATCH_SPLIT_ARGS` | `-v -l 30%`         | watch のペインを開く `tmux split-window` のオプション（例：`-h -l 40%`）       |
+| `SBX_RELAY_WATCH_SPLIT_ARGS` | `-d -v -l 30% -b`   | watch のペインを開く `tmux split-window` のオプション（例：`-d -h -l 40%`）    |
 
 ## スキル
 
