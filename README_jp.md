@@ -47,13 +47,19 @@ sbx による隔離を保つことを優先しています。
 
 ## インストール
 
-Node.js 22.18 以降と [mise](https://mise.jdx.dev/) が必要です。GitHub のリリースから mise でインストールします。
+Node.js 22.18 以降が必要です。[mise](https://mise.jdx.dev/) を使うと、GitHub のリリースからインストールできます。
 
 ```sh
 mise use -g github:ngyuki/sbx-claude-relay
 ```
 
-`sbx-claude-relay` コマンドが入ります。1 ファイルの JavaScript で、`PATH` にある `node` で動きます。このファイルには、Anthropic の Claude Agent SDK を含む依存パッケージが入っています。依存のコードにはそれぞれのライセンスが適用され、そのライセンス文はアーカイブの `THIRD_PARTY_LICENSES` に入っています。
+手動でインストールするときは、[リリースのページ](https://github.com/ngyuki/sbx-claude-relay/releases)から `sbx-claude-relay-<タグ>.tar.gz` をダウンロードして展開し、中の `sbx-claude-relay` を `PATH` の通ったディレクトリに置きます。
+
+```sh
+tar -xzf sbx-claude-relay-v0.0.1.tar.gz -C ~/.local/bin sbx-claude-relay
+```
+
+どちらの方法でも `sbx-claude-relay` コマンドが入ります。1 ファイルの JavaScript で、`PATH` にある `node` で動きます。このファイルには、Anthropic の Claude Agent SDK を含む依存パッケージが入っています。依存のコードにはそれぞれのライセンスが適用され、そのライセンス文はアーカイブの `THIRD_PARTY_LICENSES` に入っています。
 
 ## サンドボックスの作成
 
@@ -69,6 +75,14 @@ sbx env create
 schemaVersion: "1"
 agent: claude
 workspace: ${{ env.projectDir }}
+additionalWorkspaces:
+  # ホストで実行されるものは、読み取り専用で重ねてマウントする
+  - path: ${{ env.projectDir }}/.mcp.json
+    readOnly: true
+  - path: ${{ env.projectDir }}/.claude
+    readOnly: true
+  - path: ${{ env.projectDir }}/.git/hooks
+    readOnly: true
 ```
 
 - サンドボックス内の claude には、初回にログインしておきます
@@ -79,7 +93,8 @@ workspace: ${{ env.projectDir }}
 - `name` は省いてかまいません。省くと、サンドボックス名は `<agent>-<ディレクトリ名>`（例：`claude-myrepo`）になります。MCP サーバーは、同じ規則でサンドボックス名を決めます（「登録」を参照）
 - マウントしたディレクトリは、サブエージェントが書き換えられます。ホストで実行されるもの（sbx-claude-relay 本体、`.mcp.json`、`.claude/`、git の hooks、npm scripts など）がマウント先にあると、サブエージェントの変更がホストで実行されるおそれがあります
     - sbx-claude-relay 本体は、必ずマウント先の外に置きます。MCP サーバーとしてホストで直接実行されるためです。mise で入れれば、mise のインストール先に置かれます
-    - リポジトリ全体をマウントすると、`.mcp.json`、`.claude/`、git の hooks、npm scripts もサブエージェントが書き換えられます。ホストで使う前に変更を確認するか、書き換えが必要なディレクトリだけを書き込み可能でマウントします
+    - リポジトリ全体をマウントすると、`.mcp.json`、`.claude/`、git の hooks、npm scripts もサブエージェントが書き換えられます。上の例のように `additionalWorkspaces` に `readOnly: true` で重ねてマウントするか、ホストで使う前に変更を確認します。書き換えが必要なディレクトリだけを書き込み可能でマウントする方法もあります
+    - `additionalWorkspaces` に書くパスは、ホストに存在している必要があります。リポジトリに無いものは例から外します
     - サブエージェントに読ませるだけでよいディレクトリは、`additionalWorkspaces` に `readOnly: true` を付けてマウントします
 
 ## 登録
@@ -91,14 +106,17 @@ workspace: ${{ env.projectDir }}
   "mcpServers": {
     "sbx-claude-relay": {
       "type": "stdio",
-      "command": "sbx-claude-relay"
+      "command": "sbx-claude-relay",
+      "env": {
+        "SBX_RELAY_SANDBOX": "example-project"
+      }
     }
   }
 }
 ```
 
-- Claude Code が `PATH` から `sbx-claude-relay` コマンドを見つけられる必要があります。mise を有効にしたシェルから Claude Code を起動するか、mise の shims のディレクトリを `PATH` に入れます
-- 対象のサンドボックス名は自動で決まります。`SBX_RELAY_SANDBOX` が未設定か空なら、Claude Code を起動したディレクトリ（環境変数 `CLAUDE_PROJECT_DIR` が空でなければそのディレクトリ）の `sbxenv.yaml` の `name` を使います。`name` や `sbxenv.yaml` が無いときは、`sbx env create` と同じ規則で `<agent>-<ディレクトリ名>` にします
+- Claude Code が `PATH` から `sbx-claude-relay` コマンドを見つけられる必要があります。mise で入れたときは、mise を有効にしたシェルから Claude Code を起動するか、mise の shims のディレクトリを `PATH` に入れます
+- 例では、対象のサンドボックス名を `SBX_RELAY_SANDBOX` で指定しています。`SBX_RELAY_SANDBOX` が未設定か空なら、Claude Code を起動したディレクトリ（環境変数 `CLAUDE_PROJECT_DIR` が空でなければそのディレクトリ）の `sbxenv.yaml` の `name` を使います。`name` や `sbxenv.yaml` が無いときは、`sbx env create` と同じ規則で `<agent>-<ディレクトリ名>` にします
     - `sbx env create --name` で名前を変えたときや、`name` に式（`${{ ... }}`）を使っているときは、`SBX_RELAY_SANDBOX` で指定します
     - 決まった名前は、`status` MCP ツールの `sandbox` と `sandbox_source` で確認できます
 
@@ -121,7 +139,7 @@ workspace: ${{ env.projectDir }}
 ```sh
 npx skills add ngyuki/sbx-claude-relay -g
 # or
-gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
+gh skill install ngyuki/sbx-claude-relay --all --scope user --agent claude-code
 ```
 
 ## MCP ツール
@@ -136,10 +154,11 @@ gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
 | `stop`      | サブエージェントを止めます                                                                                                  |
 | `watch`     | サブエージェントの動きを表示する tmux ペインを開きます                                                                      |
 
-- `send` は、待ち時間内にターンが終わらなければ `status: "running"` と `turn_id` を返します。その後は `wait` で結果を取りに行きます
-    - `wait_seconds: 0` なら、送ってすぐに返ります
-    - MCP の呼び出しがキャンセルされても、サブエージェントのターンは止まりません。止めるときは `interrupt` を使います
-- tmux の中で Claude Code を動かしていれば、`start` のときに watch のペインが自動で開きます。ペインを閉じても、サブエージェントには影響しません
+- MCP の呼び出しがキャンセルされても、サブエージェントのターンは止まりません。止めるときは `interrupt` を使います
+
+## watch のペイン
+
+tmux の中で Claude Code を動かしていれば、`start` のときに、サブエージェントの動きを表示する watch のペインが自動で開きます。ペインを閉じても、サブエージェントには影響しません。閉じたペインは `watch` MCP ツールで開き直せます。ペインの開き方は `SBX_RELAY_WATCH_SPLIT_ARGS` で変えられます。
 
 ## 後片付けと再開
 

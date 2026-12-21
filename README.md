@@ -47,13 +47,19 @@ Keeping the isolation provided by sbx comes first.
 
 ## Installation
 
-Node.js 22.18 or later and [mise](https://mise.jdx.dev/) are required. Install the release from GitHub with mise.
+Node.js 22.18 or later is required. With [mise](https://mise.jdx.dev/), you can install it from the GitHub release.
 
 ```sh
 mise use -g github:ngyuki/sbx-claude-relay
 ```
 
-This installs the `sbx-claude-relay` command, a single JavaScript file that runs with the `node` on `PATH`. The file bundles the dependencies, including Anthropic's Claude Agent SDK. The bundled third-party code is subject to its own licenses, which are included in `THIRD_PARTY_LICENSES` in the archive.
+To install it manually, download `sbx-claude-relay-<tag>.tar.gz` from the [releases page](https://github.com/ngyuki/sbx-claude-relay/releases), extract it, and put the `sbx-claude-relay` inside it in a directory on your `PATH`.
+
+```sh
+tar -xzf sbx-claude-relay-v0.0.1.tar.gz -C ~/.local/bin sbx-claude-relay
+```
+
+Either way installs the `sbx-claude-relay` command, a single JavaScript file that runs with the `node` on `PATH`. The file bundles the dependencies, including Anthropic's Claude Agent SDK. The bundled third-party code is subject to its own licenses, which are included in `THIRD_PARTY_LICENSES` in the archive.
 
 ## Creating the sandbox
 
@@ -69,6 +75,14 @@ An example `sbxenv.yaml`:
 schemaVersion: "1"
 agent: claude
 workspace: ${{ env.projectDir }}
+additionalWorkspaces:
+  # Mount what the host runs on top of the workspace as read-only
+  - path: ${{ env.projectDir }}/.mcp.json
+    readOnly: true
+  - path: ${{ env.projectDir }}/.claude
+    readOnly: true
+  - path: ${{ env.projectDir }}/.git/hooks
+    readOnly: true
 ```
 
 - Log in to claude inside the sandbox once beforehand
@@ -79,7 +93,8 @@ When writing `sbxenv.yaml`, keep the following in mind.
 - You can omit `name`. Without it, the sandbox name becomes `<agent>-<directory name>` (for example `claude-myrepo`). The MCP server determines the sandbox name with the same rule (see "Registration")
 - The sub agent can modify mounted directories. If things the host runs (sbx-claude-relay itself, `.mcp.json`, `.claude/`, git hooks, npm scripts, and so on) are inside a mount, changes made by the sub agent may end up running on the host
     - Always keep sbx-claude-relay itself outside the mounts, because the host runs it directly as an MCP server. When installed with mise, it is placed in mise's install directory
-    - If you mount the whole repository, the sub agent can also modify `.mcp.json`, `.claude/`, git hooks, and npm scripts. Review the changes before using them on the host, or mount only the directories that need to be writable as writable
+    - If you mount the whole repository, the sub agent can also modify `.mcp.json`, `.claude/`, git hooks, and npm scripts. Mount them on top with `readOnly: true` under `additionalWorkspaces` as in the example above, or review the changes before using them on the host. You can also mount only the directories that need to be writable as writable
+    - The paths listed under `additionalWorkspaces` must exist on the host. Remove the ones your repository does not have from the example
     - Mount directories the sub agent only needs to read under `additionalWorkspaces` with `readOnly: true`
 
 ## Registration
@@ -91,14 +106,17 @@ Register the MCP server in `.mcp.json` of the repository where you want to use t
   "mcpServers": {
     "sbx-claude-relay": {
       "type": "stdio",
-      "command": "sbx-claude-relay"
+      "command": "sbx-claude-relay",
+      "env": {
+        "SBX_RELAY_SANDBOX": "example-project"
+      }
     }
   }
 }
 ```
 
-- Claude Code must find the `sbx-claude-relay` command on its `PATH`. Start Claude Code from a shell where mise is activated, or add mise's shims directory to `PATH`
-- The target sandbox name is determined automatically. If `SBX_RELAY_SANDBOX` is unset or empty, the `name` in `sbxenv.yaml` in the directory where Claude Code was started (or `CLAUDE_PROJECT_DIR` if it is not empty) is used. If there is no `name` or no `sbxenv.yaml`, the name is `<agent>-<directory name>`, the same rule as `sbx env create`
+- Claude Code must find the `sbx-claude-relay` command on its `PATH`. When installed with mise, start Claude Code from a shell where mise is activated, or add mise's shims directory to `PATH`
+- The example sets the target sandbox name with `SBX_RELAY_SANDBOX`. If `SBX_RELAY_SANDBOX` is unset or empty, the `name` in `sbxenv.yaml` in the directory where Claude Code was started (or `CLAUDE_PROJECT_DIR` if it is not empty) is used. If there is no `name` or no `sbxenv.yaml`, the name is `<agent>-<directory name>`, the same rule as `sbx env create`
     - If you changed the name with `sbx env create --name`, or `name` uses an expression (`${{ ... }}`), set it with `SBX_RELAY_SANDBOX`
     - The chosen name can be checked in `sandbox` and `sandbox_source` of the `status` MCP tool
 
@@ -121,7 +139,7 @@ The skill can be installed with `npx skills` or `gh skill`.
 ```sh
 npx skills add ngyuki/sbx-claude-relay -g
 # or
-gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
+gh skill install ngyuki/sbx-claude-relay --all --scope user --agent claude-code
 ```
 
 ## MCP tools
@@ -136,10 +154,11 @@ gh skill install ngyuki/sbx-claude-relay sbx-claude-relay
 | `stop`      | Stops the sub agent                                                                                                              |
 | `watch`     | Opens a tmux pane that shows what the sub agent is doing                                                                         |
 
-- If the turn does not finish within the wait time, `send` returns `status: "running"` and a `turn_id`. Fetch the result with `wait` after that
-    - With `wait_seconds: 0`, it returns right after sending
-    - Cancelling the MCP call does not stop the sub agent's turn. Use `interrupt` to stop it
-- If Claude Code runs inside tmux, the watch pane opens automatically on `start`. Closing the pane does not affect the sub agent
+- Cancelling the MCP call does not stop the sub agent's turn. Use `interrupt` to stop it
+
+## Watch pane
+
+If Claude Code runs inside tmux, a watch pane that shows what the sub agent is doing opens automatically on `start`. Closing the pane does not affect the sub agent. A closed pane can be opened again with the `watch` MCP tool. How the pane opens can be changed with `SBX_RELAY_WATCH_SPLIT_ARGS`.
 
 ## Cleanup and resuming
 
