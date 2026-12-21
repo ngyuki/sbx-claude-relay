@@ -207,7 +207,7 @@ Claude Code には、セッション同士やエージェント同士を連携�
 
 `npm run bundle` は、依存も含めて 1 ファイル（`dist/sbx-claude-relay.js`）にまとめます。Node があれば、このファイルだけで動きます。
 
-スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills/sbx-claude-relay` からこのリポジトリの `skills/sbx-claude-relay` にシンボリックリンクを張ります。シンボリックリンク以外のものが既にあるときは、何もせずに止まります。
+スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills/sbx-claude-relay` からこのリポジトリの `skills/sbx-claude-relay` にシンボリックリンクを張ります。シンボリックリンク以外のものが既にあるときは、何もせずに止まります。`npm run skill:copy` は、シンボリックリンクの代わりに `skills/sbx-claude-relay` の中身を `~/.claude/skills/sbx-claude-relay` にコピーします。シンボリックリンクがあればそれを外してからコピーし、ディレクトリが既にあれば中のファイルを上書きします。リポジトリで消したファイルは、コピー先からは消えません。
 
 ### テスト
 

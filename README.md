@@ -207,7 +207,7 @@ During development, `src/*.ts` runs directly with Node's type stripping (`.mcp.j
 
 `npm run bundle` bundles everything, dependencies included, into one file (`dist/sbx-claude-relay.js`). With Node installed, this file runs on its own.
 
-To try out the skill while editing it, `npm run skill:link` creates a symbolic link from `~/.claude/skills/sbx-claude-relay` to `skills/sbx-claude-relay` in this repository. If something other than a symbolic link is already there, it stops without doing anything.
+To try out the skill while editing it, `npm run skill:link` creates a symbolic link from `~/.claude/skills/sbx-claude-relay` to `skills/sbx-claude-relay` in this repository. If something other than a symbolic link is already there, it stops without doing anything. `npm run skill:copy` copies the contents of `skills/sbx-claude-relay` to `~/.claude/skills/sbx-claude-relay` instead of linking. If a symbolic link is there, it removes the link before copying; if a directory is already there, it overwrites the files in it. Files deleted in the repository are not removed from the copy.
 
 ### Tests
 
