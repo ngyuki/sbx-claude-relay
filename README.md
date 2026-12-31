@@ -147,11 +147,25 @@ Settings can be changed with environment variables. When a variable is unset or 
 | `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | Upper limit in seconds that `send` and `wait` wait                                         |
 | `SBX_RELAY_WATCH_SPLIT_ARGS` | `-d -v -l 30% -b`   | Options for the `tmux split-window` that opens the watch pane (for example `-d -h -l 40%`) |
 
+The command also takes these arguments.
+
+| Argument      | Description                                          |
+|---------------|------------------------------------------------------|
+| `--no-skills` | Do not serve the [skill](#skill) from the MCP server |
+| `--version`   | Print the version and exit                           |
+
 ## Skill
 
 A skill (`skills/sbx-claude-relay/SKILL.md`) is provided so that the main agent uses the MCP tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
 
-The skill can be installed with `npx skills` or `gh skill`.
+The MCP server serves this skill itself, so there is nothing to install. In Claude Code it appears as `/sbx-claude-relay:sbx-claude-relay` (the part before the colon is the server name in the registration).
+
+- It needs Claude Code v2.1.331 or later
+- It is not available in `claude -p`, the Agent SDK, or when `ANTHROPIC_BASE_URL` points elsewhere. On Team and Enterprise plans it is off by default
+- Depending on the permission mode, Claude Code asks for confirmation when Claude loads the skill
+- To turn it off, add `--no-skills` to the arguments (`"args": ["--no-skills"]`)
+
+Where the skill cannot be served over MCP, install it with `npx skills` or `gh skill`. If you install it this way in Claude Code as well, the same skill shows up twice, so add `--no-skills`.
 
 ```sh
 npx skills add ngyuki/sbx-claude-relay -g
@@ -223,8 +237,6 @@ This repository also has an `sbxenv.yaml` (sandbox name `sbx-claude-relay`, moun
 During development, `src/*.ts` runs directly with Node's type stripping (`.mcp.json` also points to the entry point `src/main.ts`).
 
 `npm run bundle` bundles everything, dependencies included, into one file (`dist/sbx-claude-relay.js`). With Node installed, this file runs on its own.
-
-To try out the skill while editing it, `npm run skill:link` creates a symbolic link from `~/.claude/skills/sbx-claude-relay` to `skills/sbx-claude-relay` in this repository. If something other than a symbolic link is already there, it stops without doing anything. `npm run skill:copy` copies the contents of `skills/sbx-claude-relay` to `~/.claude/skills/sbx-claude-relay` instead of linking. If a symbolic link is there, it removes the link before copying; if a directory is already there, it overwrites the files in it. Files deleted in the repository are not removed from the copy.
 
 ### Tests
 

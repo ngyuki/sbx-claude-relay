@@ -147,11 +147,25 @@ workspace:
 | `SBX_RELAY_MAX_WAIT_SECONDS` | `600`               | `send` と `wait` で待つ時間の上限（秒）                                        |
 | `SBX_RELAY_WATCH_SPLIT_ARGS` | `-d -v -l 30% -b`   | watch のペインを開く `tmux split-window` のオプション（例：`-d -h -l 40%`）    |
 
+コマンドライン引数もあります。
+
+| 引数          | 説明                                                  |
+|---------------|-------------------------------------------------------|
+| `--no-skills` | MCP サーバーから[スキル](#スキル)を配らないようにする |
+| `--version`   | バージョンを表示して終わる                            |
+
 ## スキル
 
 メインエージェントが MCP ツールを正しく使えるように、スキル（`skills/sbx-claude-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
 
-スキルは `npx skills` または `gh skill` でインストールできます。
+スキルは MCP サーバーが配るので、別にインストールする必要はありません。Claude Code では `/sbx-claude-relay:sbx-claude-relay` として見えます（コロンの前は、登録したサーバーの名前です）。
+
+- Claude Code v2.1.331 以降が必要です
+- `claude -p`、Agent SDK、`ANTHROPIC_BASE_URL` を変えた環境では使えません。Team と Enterprise のプランでは、既定で無効になっています
+- 権限モードによっては、Claude がスキルを読み込むときに確認が出ます
+- 無効にするときは、引数に `--no-skills` を付けます（`"args": ["--no-skills"]`）
+
+MCP のスキルを使えない環境では、`npx skills` または `gh skill` でインストールします。Claude Code でこの方法も使うと同じスキルが 2 つ見えるので、`--no-skills` を付けてください。
 
 ```sh
 npx skills add ngyuki/sbx-claude-relay -g
@@ -223,8 +237,6 @@ Claude Code には、セッション同士やエージェント同士を連携�
 開発中は `src/*.ts` を Node の型ストリップで直接実行します（`.mcp.json` も入口の `src/main.ts` を指しています）。
 
 `npm run bundle` は、依存も含めて 1 ファイル（`dist/sbx-claude-relay.js`）にまとめます。Node があれば、このファイルだけで動きます。
-
-スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills/sbx-claude-relay` からこのリポジトリの `skills/sbx-claude-relay` にシンボリックリンクを張ります。シンボリックリンク以外のものが既にあるときは、何もせずに止まります。`npm run skill:copy` は、シンボリックリンクの代わりに `skills/sbx-claude-relay` の中身を `~/.claude/skills/sbx-claude-relay` にコピーします。シンボリックリンクがあればそれを外してからコピーし、ディレクトリが既にあれば中のファイルを上書きします。リポジトリで消したファイルは、コピー先からは消えません。
 
 ### テスト
 

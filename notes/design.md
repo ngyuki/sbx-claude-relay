@@ -29,14 +29,17 @@ Host
 
 | ファイル                           | 役割                                                                                             |
 |------------------------------------|--------------------------------------------------------------------------------------------------|
-| `src/main.ts`                      | 入口。引数が無ければ MCP サーバー、`watch` のサブコマンドなら watch を動かす                     |
+| `src/main.ts`                      | 入口。引数を読み、MCP サーバーか `watch` を動かすか、バージョンを表示する                        |
 | `src/server.ts`                    | MCP サーバー。ツールの定義、環境変数の読み込み、watch ペインの起動、終了時の後片付け             |
 | `src/session.ts`                   | 1 つのサブエージェントの管理。SDK の `query()`、ターンの待ち行列、権限の判断、残留プロセスの掃除 |
 | `src/sandbox-name.ts`              | 対象のサンドボックス名を決める（環境変数、`sbxenv.yaml` の `name`、ディレクトリ名からの導出）    |
+| `src/skill.ts`                     | スキル（`SKILL.md`）を MCP で配る拡張を作る                                                      |
+| `src/version.ts`                   | バージョンを返す（バンドルでは埋め込んだ値、src からは `package.json`）                          |
 | `src/paths.ts`                     | ホスト側の作業ファイルの場所、サンドボックス名とセッション名の検証、制御文字の除去               |
 | `src/watch.ts`                     | イベントログを追跡して tmux のペインに表示する（表示専用）                                       |
 | `tests/smoke.ts`                   | MCP クライアントとして全ツールを呼ぶスモークテスト                                               |
 | `tests/startup.ts`                 | サンドボックスと API を使わずに、MCP サーバーの起動、start、watch を確かめる（CI 用）            |
+| `scripts/bundle.ts`                | esbuild で 1 ファイルにまとめる。バージョンとスキルを埋め込む                                    |
 | `scripts/third-party-licenses.ts`  | バンドルに入った依存パッケージのライセンス文を `dist/THIRD_PARTY_LICENSES` にまとめる            |
 | `.github/workflows/`               | ブランチのプッシュで型チェックと起動の確認、`v*` のタグでバンドルをリリースに添付する            |
 | `.mcp.json`                        | Claude Code への登録（プロジェクトスコープ）                                                     |
@@ -103,9 +106,6 @@ Host
     - 送受信と再開は実装できますが、割り込みと権限の問い合わせは、文書化されていないプロトコルを自前で実装することになります（7 章）
 - `send` でターンの完了まで待つだけの形
     - 長いターンでは、stdio の MCP 呼び出しが無応答のまま 30 分たつと打ち切られます（9 章）。打ち切られた後に結果を取りに行く手段も必要になります
-- スキルを MCP サーバーから配る（Skills over MCP）
-    - MCP の Skills extension を実装する必要があり、Claude Code v2.1.331 以降でしか使えません
-    - 公式ドキュメントは、利用者のアカウントによって内容が変わるスキルはサーバーから、全員に同じスキルはプラグインなどで配ることを勧めています。このスキルは全員に同じ内容なので、リポジトリの `skills/` に置いて配ります
 
 ## MCP ツール
 
@@ -159,8 +159,21 @@ Host
     - src（型ストリップ）と 1 ファイルのバンドルのどちらで動かしても、同じ方法で watch を起動できます
     - watch を別のスクリプトとして起動する方法では、バンドルしたときに起動するファイルがありません
 - 配布物は、`npm run bundle` で依存も含めて esbuild で 1 ファイル（`dist/sbx-claude-relay.js`）にまとめたものだけです。npm には公開しません
-    - バージョンは `--define` で `SBX_RELAY_VERSION` として埋め込みます。バンドルの横には `package.json` が無いためです。src から動かすときは `package.json` を読みます
+    - バージョンとスキル（`SKILL.md`）は、esbuild の `define` で `SBX_RELAY_VERSION` と `SBX_RELAY_SKILL` として埋め込みます（`scripts/bundle.ts`）。バンドルの横にはほかのファイルが無いためです。src から動かすときは `package.json` と `skills/` を読みます
+        - 長い文字列を CLI の `--define` に渡すにはシェルでのエスケープが難しいので、esbuild の JS API を使います
     - バンドルには依存のコードが入るため、`npm run bundle` は esbuild の metafile からバンドルに入ったパッケージを割り出し、そのライセンス文を `dist/THIRD_PARTY_LICENSES` にまとめます（`scripts/third-party-licenses.ts`）。リリースのアーカイブには、これと `LICENSE` も入れます
+
+## スキルの配布
+
+- メインエージェント向けのスキル（`skills/` の `SKILL.md`）は、MCP サーバーが Skills extension（`io.modelcontextprotocol/skills`）で配ります（`src/skill.ts`）。サーバーとスキルのバージョンが必ずそろい、別にインストールする必要もないためです
+    - 公式ドキュメントは、全員に同じスキルはプラグインなどで配ることを勧めています。しかし、プラグインでは MCP サーバーの本体（mise などで入れるコマンド）と一緒に配りにくいので、採りませんでした
+    - 正本は `skills/` に置いたままにします。MCP のスキルを使えない環境では、`npx skills` などでここから入れられます
+    - `--no-skills` を付けると、拡張を宣言しません。`npx skills` などで入れたスキルと重なるときに使います
+- Claude Code がスキルを読むのは、プロトコル 2026-07-28 で応答するサーバーだけです。そのため、MCP SDK は v2（`@modelcontextprotocol/server`）を使い、`serveStdio` で応答します。`server.connect()` では 2026-07-28 に応答しません
+    - `serveStdio` は、古いプロトコルのクライアントにも応答します
+    - サーバーの生成（`createServer`）は接続のたびに呼ばれ、様子見の接続の分は途中で捨てられることがあります。セッションなどの状態と終了処理は、その外に置きます
+    - 受信エラーなどで SDK が接続を閉じると、stdin は読まれなくなり `end` も来ません（15 章）。transport の `onclose` でも終了処理を呼びます
+    - SDK の `extensions` は experimental なので、SDK のバージョンは固定します
 
 ## 不変条件
 
