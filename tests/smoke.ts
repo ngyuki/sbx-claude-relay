@@ -7,8 +7,8 @@
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const serverPath = process.argv[2] ?? fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const sandbox = process.env.SBX_RELAY_SANDBOX || "sbx-claude-relay";
@@ -33,7 +33,7 @@ async function connect(): Promise<{ client: Client; transport: StdioClientTransp
 }
 
 async function call(client: Client, name: string, args: Record<string, unknown>): Promise<any> {
-    const res: any = await client.callTool({ name, arguments: args }, undefined, { timeout: 15 * 60_000 });
+    const res: any = await client.callTool({ name, arguments: args }, { timeout: 15 * 60_000 });
     const text = res.content?.[0]?.text ?? "";
     if (res.isError) return { __error: text };
     return JSON.parse(text);

@@ -7,8 +7,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const [sandbox, repo] = process.argv.slice(2);
 if (!sandbox || !repo) {
@@ -31,7 +31,7 @@ const transport = new StdioClientTransport({
 const client = new Client({ name: "clone-mode", version: "0.0.0" });
 await client.connect(transport);
 async function call(name: string, args: Record<string, unknown> = {}): Promise<any> {
-    const r: any = await client.callTool({ name, arguments: { name: "clone-mode", ...args } }, undefined, { timeout: 300_000 });
+    const r: any = await client.callTool({ name, arguments: { name: "clone-mode", ...args } }, { timeout: 300_000 });
     const text = r.content[0].text;
     return r.isError ? { error: text } : JSON.parse(text);
 }
