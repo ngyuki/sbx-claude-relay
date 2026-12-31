@@ -127,6 +127,7 @@ server.registerTool(
             "The sub agent keeps its conversation context across send calls until stop is called. " +
             "It works only on the sandbox workspace and cannot run commands on the host. " +
             "The workspace is mounted at the same path as on the host, so pass your current working directory as cwd (e.g. a git worktree under the workspace). " +
+            "If the sandbox was created in clone mode, that path is a private clone instead: your uncommitted changes and later commits are not in it, and its changes reach the host only when they are committed there and fetched from the sandbox-<name> git remote. " +
             "To continue a previous conversation (e.g. after this MCP server restarted), pass resume_session_id or resume_last.",
         inputSchema: {
             name: nameSchema,

@@ -367,3 +367,37 @@ MCP サーバーとして実装する前に、公式ドキュメント（code.cl
 - `watch` のサブコマンドは、イベントログが無いときも待ち続け、引数が足りないときは usage を出して終了コード 2 で終わりました
 - tmux の中で `SMOKE_WATCH=1 node tests/smoke.ts dist/sbx-claude-relay.js` を実行し、サブエージェントの起動、送受信、中断、再開、watch のペインまで、すべて通りました。Agent SDK が `claude` の起動を `spawnClaudeCodeProcess` に任せるので、SDK に同梱された CLI のファイルが無くても動きます
     - Node 22 では試していません
+
+## 14. clone モードのサンドボックス（実測）
+
+検証日：2026-12-31
+
+`workspace.clone: true`（`sbx create --clone` と同じ）で作ったサンドボックスでも使えるかを確かめました。スクリプトは `tests/smoke.ts` と `experiments/clone-mode.ts` です。検証専用のリポジトリを clone 元にし、そのルートを `workspace.path` に指定しました。
+
+- 環境：sbx v0.57.0、sbx 内 Claude Code 2.1.358、モデルは `claude-sonnet-5-5`
+
+### clone モードの基本動作
+
+- クローンは、サンドボックスの中でも**ホストと同じ絶対パス**に置かれました。`sbx exec` の既定の作業ディレクトリもここで、`-w` にホストのパスをそのまま渡せました
+- clone 元は `/run/sandbox/source` に読み取り専用でマウントされ、書き込みは `Read-only file system` で失敗しました
+- クローンに入るのはコミット済みの内容だけでした。未コミットの変更、未追跡のファイル、ignore されたファイルは入りません。ただし `/run/sandbox/source` からはどれも読めました
+- サンドボックスの作成後にホストで足したコミット、ディレクトリ、worktree は、クローンには現れませんでした。ホストの worktree のパスを `-w` に渡すと、終了コード 127 で失敗しました
+    - 今回の clone 元にはリモートが無く、クローンの `origin` は `/run/sandbox/source` でした。クローンの中で `git fetch origin` をすると、ホストで足したコミットを取り込めました。clone 元にリモートがある場合は確かめていません
+- クローンの中で作った worktree は `-w` に使えました
+- クローンのコミットの作者名は `agent` でした
+- ホストのリポジトリには `sandbox-<サンドボックス名>` の git remote が追加され、`git fetch` でクローンのコミットを受け取れました
+    - `sbx stop` をすると remote は外れ、次の起動で戻ります。取得したコミットは `refs/sandboxes/<サンドボックス名>/` にも残りました
+
+### sbx-claude-relay の結果
+
+`src/` を変えずに、すべて成功しました。
+
+- `tests/smoke.ts` の全項目が通りました（`SMOKE_WORKSPACE` に clone 元のパスを指定）。`cwd` の指定、中断、`resume_last`、MCP サーバーを SIGKILL した後の掃除を含みます
+- サブエージェントにコミットさせ、ホストで `git fetch` して受け取れました。ホストの作業ツリーは変わりませんでした
+- `stop` のあと `sbx stop` でサンドボックスを止めても、`resume_last` で会話を再開でき、クローンのファイルも残っていました
+
+### わかったこと
+
+- `cwd` にはホストのパスを渡せますが、指すのはホストのディレクトリではなくクローンです。クローンに無いディレクトリ（ホストで後から作った worktree など）は `cannot use cwd` のエラーになります
+- サブエージェントの変更はホストの作業ツリーに現れません。コミットさせて `git fetch sandbox-<サンドボックス名>` で受け取る必要があります
+- リポジトリのサブディレクトリを `workspace` に指定した場合（このリポジトリの `sbxenv.yaml` の形）の clone モードは、確かめていません

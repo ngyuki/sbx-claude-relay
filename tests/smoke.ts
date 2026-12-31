@@ -1,6 +1,8 @@
 // MCP クライアントとして sbx-claude-relay の各ツールを呼び出し、一連の動作を確認する
 // usage: node tests/smoke.ts [SERVER_SCRIPT]
 // SERVER_SCRIPT を省くと src/main.ts を使う。バンドルした 1 ファイルを確かめるときに渡す
+// 環境変数 SMOKE_WORKSPACE で、作業ディレクトリを置くワークスペースを変えられる（既定はこのリポジトリの workspace/）
+// clone モードのサンドボックスでは、smoke-cwd/ をコミットしてある clone 元のパスを渡す
 // 実際に sbx 内の Claude Code を動かすので、API の利用料がかかる
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -50,7 +52,7 @@ check("tools listed", ["start", "send", "wait", "interrupt", "status", "stop", "
 const withWatch = process.env.SMOKE_WATCH === "1";
 // 作業ディレクトリはワークスペース（このリポジトリの workspace/）の下のサブディレクトリにする
 // ワークスペースはサンドボックス内でも同じパスにマウントされる
-const workspaceDir = fileURLToPath(new URL("../workspace", import.meta.url));
+const workspaceDir = process.env.SMOKE_WORKSPACE || fileURLToPath(new URL("../workspace", import.meta.url));
 const cwd = `${workspaceDir}/smoke-cwd`;
 mkdirSync(cwd, { recursive: true });
 let r = await call(client, "start", { name: "smoke", watch: false, cwd: `${workspaceDir}/no-such-dir` });

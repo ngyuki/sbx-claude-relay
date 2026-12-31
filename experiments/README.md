@@ -20,8 +20,24 @@
 | `derive-name.sh`   | `sbxenv.yaml` に `name` が無いときのサンドボックス名の導出の規則                | 11 章   |
 | `workdir.sh`       | `sbx exec -w` の作業ディレクトリと、別のディレクトリでの `--resume`             | 12 章   |
 | `bundle.sh`        | 1 ファイルにまとめた MCP サーバーが、ほかのファイルなしで動くか                 | 13 章   |
+| `clone-mode.ts`    | clone モードで、コミットの受け取りと `sbx stop` の後の再開ができるか            | 14 章   |
 
 補足：
 
 - `poc-daemon/` は本実装（`src/`）とは別の構成。使い方は `experiments/poc-daemon/poc --help`
 - `sdk/` は独立した npm パッケージ。`experiments/sdk` で `npm install` してから実行する
+
+clone モードを確かめるときは、検証専用の git リポジトリを用意し、その `sbxenv.yaml` で `workspace` を次のように書いてサンドボックスを作る。
+
+```yaml
+workspace:
+  path: ${{ env.projectDir }}
+  clone: true
+```
+
+`tests/smoke.ts` も使う。作業ディレクトリの `smoke-cwd/` を、あらかじめコミットしておく（クローンにはコミット済みのものしか入らないため）。
+
+```sh
+SBX_RELAY_SANDBOX=<name> SMOKE_WORKSPACE=<repo> node tests/smoke.ts
+node experiments/clone-mode.ts <name> <repo>
+```
